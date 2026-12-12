@@ -1,4 +1,5 @@
-const CACHE="pulse-cache-v3";
+const CACHE = "pulse-cache-v4";
+
 const ASSETS = [
   "./",
   "./index.html",
@@ -12,8 +13,39 @@ const ASSETS = [
   "./icons/pulse-192.png",
   "./icons/pulse-512.png"
 ];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS))));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
+
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE).then(async cache => {
+      await cache.addAll(
+        ASSETS.map(url => new Request(url, {
+          cache: "reload"
+        }))
+      );
+
+      await self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+
+      await Promise.all(
+        keys
+          .filter(key =>
+            key.startsWith("pulse-cache-") && key !== CACHE
+          )
+          .map(key => caches.delete(key))
+      );
+
+      await self.clients.claim();
+    })()
+  );
+});
+
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
 
@@ -21,18 +53,27 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response.ok) {
-          const copy = response.clone();
+    (async () => {
+      const cache = await caches.open(CACHE);
 
-          caches.open(CACHE).then(cache =>
-            cache.put(event.request, copy)
+      try {
+        const response = await fetch(event.request, {
+          cache: "no-store"
+        });
+
+        if (response.ok) {
+          await cache.put(
+            event.request,
+            response.clone()
           ).catch(() => {});
         }
 
         return response;
-      })
-      .catch(() => caches.match(event.request))
+
+      } catch {
+        return await cache.match(event.request)
+          || Response.error();
+      }
+    })()
   );
 });
