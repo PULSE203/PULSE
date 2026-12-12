@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080f1c">
+  <meta name="description" content="PULSE — ton espace personnel pour t'organiser.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/pulse.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/pulse.svg">
+  <link rel="stylesheet" href="styles.css">
+  <title>PULSE — Espace personnel</title>
+<link rel="apple-touch-icon" sizes="180x180" href="icons/pulse-180.png">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+
+  <section id="authPage" class="auth-page">
+    <div class="auth-card">
+
+      <img src="icons/pulse.svg" class="auth-logo" alt="PULSE">
+
+      <h1>PULSE</h1>
+      <p class="auth-subtitle">Ton organisation, à ton rythme.</p>
+
+      <h2 id="authTitle">Connexion</h2>
+
+      <form id="authForm">
+
+        <label>Adresse e-mail</label>
+        <input type="email" id="authEmail"
+          placeholder="exemple@email.com" required>
+
+        <label>Mot de passe</label>
+        <input type="password" id="authPassword"
+          placeholder="Ton mot de passe" minlength="8" required>
+
+        <button type="submit" class="primary-btn" id="authSubmit">
+          Se connecter
+        </button>
+
+      </form>
+
+      <p id="authMessage" role="status"></p>
+
+      <button type="button" class="text-btn" id="forgotPassword">
+        Mot de passe oublié ?
+      </button>
+
+      <div class="auth-divider"></div>
+
+      <p id="authSwitchText">Tu n'as pas encore de compte ?</p>
+
+      <button type="button" class="secondary-btn" id="authSwitch">
+        Créer un compte
+      </button>
+
+    </div>
+  </section>
+
+  <section id="resetPage" class="auth-page" style="display: none;">
+  <div class="auth-card">
+
+    <img src="icons/pulse.svg" class="auth-logo" alt="PULSE">
+
+    <h1>PULSE</h1>
+    <h2>Nouveau mot de passe</h2>
+
+    <p class="auth-subtitle">
+      Choisis ton nouveau mot de passe.
+    </p>
+
+    <form id="resetForm">
+
+      <label>Nouveau mot de passe</label>
+      <input type="password" id="newPassword"
+        placeholder="8 caractères minimum" minlength="8" required>
+
+      <label>Confirmer le mot de passe</label>
+      <input type="password" id="confirmPassword"
+        placeholder="Confirme ton mot de passe" minlength="8" required>
+
+      <button type="submit" class="primary-btn" id="resetSubmit">
+        Modifier mon mot de passe
+      </button>
+
+    </form>
+
+    <p id="resetMessage" role="status"></p>
+
+  </div>
+</section>
+  <div class="app-shell" id="appShell" style="display: none;">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" data-page="dashboard" aria-label="PULSE accueil">
+        <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6 4.1 12 2.2-6H21"/></svg></span>
+        <span><b>PULSE</b><small>PERSONAL SPACE</small></span>
+      </a>
+      <div class="nav-label">ESPACE PERSONNEL</div>
+      <nav class="nav">
+  <button class="nav-item active" data-page="dashboard">
+    <i data-lucide="layout-dashboard"></i>
+    Tableau de bord
+  </button>
+
+  <button class="nav-item" data-page="schedule">
+    <i data-lucide="calendar-days"></i>
+    Emploi du temps
+  </button>
+
+  <button class="nav-item" data-page="time">
+    <i data-lucide="timer"></i>
+    Temps de travail
+  </button>
+
+  <button class="nav-item" data-page="tasks">
+    <i data-lucide="list-checks"></i>
+    Tâches
+  </button>
+
+  <button class="nav-item" data-page="finance">
+    <i data-lucide="wallet"></i>
+    Finances
+  </button>
+
+  <button class="nav-item" data-page="goals">
+    <i data-lucide="target"></i>
+    Objectifs
+  </button>
+
+  <button class="nav-item" data-page="notes">
+    <i data-lucide="notebook-pen"></i>
+    Notes
+  </button>
+
+  <button class="nav-item" data-page="stats">
+    <i data-lucide="chart-no-axes-column"></i>
+    Statistiques
+  </button>
+</nav>
+      <div class="sidebar-bottom">
+        <div class="privacy">
+  <span class="status-dot"></span>
+  <span>
+    <b>Stockage cloud</b>
+    <small>Ton espace personnel en ligne</small>
+  </span>
+</div>
+        <button class="nav-item" data-page="settings">
+  <i data-lucide="settings"></i>
+  Paramètres
+</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuToggle" aria-label="Ouvrir le menu">☰</button>
+        <div class="breadcrumb">Mon espace <span>/</span> <b id="pageName">Tableau de bord</b></div>
+        <div class="top-actions">
+
+  <div id="syncStatus" class="sync-status" role="status">
+    <span id="syncDot" class="sync-dot"></span>
+    <span id="syncText">Connexion...</span>
+  </div>
+
+  <span class="today-label" id="todayLabel"></span>
+  <div class="avatar">B</div>
+
+</div>
+      </header>
+
+      <section class="page active" id="page-dashboard">
+        <div class="welcome-row">
+          <div><p class="eyebrow">TON ESPACE PERSONNEL</p><h1>Bonjour<span id="greetingName"> !</span> <span class="wave">✦</span></h1><p class="muted">Voici un aperçu de ton activité aujourd'hui.</p></div>
+          <button class="primary-btn" data-go="tasks">＋ Ajouter une tâche</button>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Temps suivi aujourd'hui</span><span class="stat-icon blue">◷</span></div><strong id="dashTime">00h 00</strong><small>Temps enregistré</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Tâches terminées</span><span class="stat-icon green">✓</span></div><strong id="dashTasks">0 <i>/ 0</i></strong><small>Sur ta liste actuelle</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Solde du mois</span><span class="stat-icon purple">€</span></div><strong id="dashBalance">0,00 €</strong><small>Revenus moins dépenses</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Objectifs actifs</span><span class="stat-icon orange">◎</span></div><strong id="dashGoals">0</strong><small>À poursuivre</small></article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel"><div class="panel-heading"><div><h2>Mes tâches</h2><p class="muted">Garde le cap sur tes priorités.</p></div><button class="text-btn" data-go="tasks">Tout voir →</button></div><div id="dashTaskList" class="compact-list empty-state">Aucune tâche pour le moment.</div></article>
+          <article class="panel"><div class="panel-heading"><div><h2>Raccourcis</h2><p class="muted">Accède rapidement à tes outils.</p></div></div><div class="quick-grid"><button class="quick-action" data-go="time"><span class="quick-icon">◷</span><b>Suivre mon temps</b><small>Démarrer un compteur</small></button><button class="quick-action" data-go="schedule"><span class="quick-icon">▦</span><b>Mon planning</b><small>Voir mes événements</small></button><button class="quick-action" data-go="finance"><span class="quick-icon">€</span><b>Mes finances</b><small>Ajouter une opération</small></button><button class="quick-action" data-go="notes"><span class="quick-icon">▤</span><b>Prendre une note</b><small>Noter une idée</small></button></div></article>
+        </div>
+        <article class="panel today-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Mes prochains événements</h2>
+      <p class="muted">Voici ce qui arrive dans ton agenda.</p>
+    </div>
+    <button class="text-btn" data-go="schedule">Voir tout →</button>
+  </div>
+  <div id="dashUpcomingEvents" class="compact-list empty-state">
+    Aucun événement à venir.
+  </div>
+</article>
+        <article class="panel today-panel"><div class="panel-heading"><div><h2>À venir aujourd'hui</h2><p class="muted">Ton programme de la journée.</p></div><button class="text-btn" data-go="schedule">Voir le planning →</button></div><div id="dashEvents" class="compact-list empty-state">Aucun événement prévu aujourd'hui.</div></article>
+      </section>
+
+      <section class="page" id="page-schedule">
+        <div class="page-heading"><div><p class="eyebrow">ORGANISATION</p><h1>Emploi du temps</h1><p class="muted">Toute ta semaine, jour par jour et heure par heure.</p></div></div>
+        <article class="panel">
+          <div class="schedule-toolbar"><button class="secondary-btn" id="weekPrev" type="button">← Semaine précédente</button><b id="weekLabel" class="week-label"></b><button class="secondary-btn" id="weekNext" type="button">Semaine suivante →</button><button class="text-btn" id="weekToday" type="button">Aujourd'hui</button></div>
+          <!-- PULSE V1.1 - Planning mobile -->
+<div class="mobile-calendar">
+  <div id="mobileDays" class="mobile-days"></div>
+  <div id="mobileDayLabel" class="mobile-day-label"></div>
+</div>
+          <div class="schedule-scroll"><table class="week-table" id="weekTable"><thead id="weekHead"></thead><tbody id="weekBody"></tbody></table></div>
+          <p class="schedule-help">Clique sur « Ajouter un événement » pour remplir une case. Les événements apparaissent à leur heure de début.</p>
+        </article>
+        <article class="panel"><div class="panel-heading"><div><h2 id="eventFormHeading">Ajouter un événement</h2><p class="muted">Choisis le jour et les horaires.</p></div></div>
+          <form id="eventForm" class="inline-form"><label class="grow">Nom de l'événement<input id="eventTitle" required placeholder="Ex. Cours, rendez-vous, sport"></label><label>Jour<input id="eventDate" type="date" required></label><label>Début<input id="eventTime" type="time" required value="09:00"></label><label>Fin<input id="eventEndTime" type="time" required value="10:00"></label><label>Couleur
+  <select id="eventColor">
+    <option value="#469bff">Bleu</option>
+    <option value="#a78bfa">Violet</option>
+    <option value="#34d399">Vert</option>
+    <option value="#f59e0b">Orange</option>
+    <option value="#f87171">Rouge</option>
+    <option value="#ec4899">Rose</option>
+    <option value="#22d3ee">Cyan</option>
+    <option value="#94a3b8">Gris</option>
+  </select>
+</label> <button class="primary-btn" id="eventSubmit">＋ Ajouter</button><button class="secondary-btn" id="eventCancel" type="button" hidden>Annuler</button></form>
+        </article>
+        <article class="panel"><div class="panel-heading"><h2>Mes événements</h2><span class="muted" id="eventCount">0 événement</span></div><div id="eventList" class="data-list empty-state">Aucun événement ajouté.</div></article>
+      </section>
+
+      <section class="page" id="page-time">
+        <div class="page-heading"><div><p class="eyebrow">SUIVI D'ACTIVITÉ</p><h1>Temps de travail</h1><p class="muted">Mesure le temps consacré à tes activités.</p></div></div>
+        <article class="panel timer-panel"><p class="eyebrow">CHRONOMÈTRE</p><div class="timer-display" id="timerDisplay">00:00:00</div><label class="timer-label">Sur quelle activité travailles-tu ?<input id="timerLabel" placeholder="Ex. Projet personnel, révisions…"></label><div class="timer-actions"><button class="primary-btn" id="timerStart">▶ Démarrer</button><button class="secondary-btn" id="timerStop" disabled>■ Arrêter et enregistrer</button></div><p class="muted small" id="timerStatus">Le compteur est prêt.</p></article>
+        <article class="panel"><div class="panel-heading"><h2>Historique</h2><span class="muted" id="timeTotal">Total : 0 min</span></div><div id="timeList" class="data-list empty-state">Aucune session enregistrée.</div></article>
+      </section>
+
+      <section class="page" id="page-tasks">
+        <div class="page-heading"><div><p class="eyebrow">PRODUCTIVITÉ</p><h1>Mes tâches</h1><p class="muted">Transforme tes idées en actions concrètes.</p></div></div>
+        <article class="panel"><form id="taskForm" class="inline-form"><label class="grow">Nouvelle tâche<input id="taskTitle" required placeholder="Que dois-tu faire ?"></label><label>Priorité<select id="taskPriority"><option value="Normale">Normale</option><option value="Haute">Haute</option><option value="Basse">Basse</option></select></label><button class="primary-btn">＋ Ajouter</button></form></article>
+        <article class="panel"><div class="panel-heading"><h2>Ma liste</h2><span class="muted" id="taskCount">0 tâche</span></div><div id="taskList" class="data-list empty-state">Tu n'as pas encore de tâche.</div></article>
+      </section>
+
+      <section class="page" id="page-finance">
+        <div class="page-heading"><div><p class="eyebrow">GESTION PERSONNELLE</p><h1>Finances</h1><p class="muted">Suis tes revenus et tes dépenses.</p></div></div>
+        <div class="stats-grid finance-stats"><article class="stat-card"><small>Revenus</small><strong class="positive" id="incomeTotal">0,00 €</strong></article><article class="stat-card"><small>Dépenses</small><strong id="expenseTotal">0,00 €</strong></article><article class="stat-card"><small>Solde</small><strong id="balanceTotal">0,00 €</strong></article></div>
+        <article class="panel"><form id="financeForm" class="inline-form"><label>Description<input id="financeTitle" required placeholder="Ex. Vente, achat…"></label><label>Montant (€)<input id="financeAmount" type="number" min="0.01" step="0.01" required placeholder="0,00"></label><label>Type<select id="financeType"><option value="income">Revenu</option><option value="expense">Dépense</option></select></label><button class="primary-btn">Ajouter</button></form></article>
+        <article class="panel"><div class="panel-heading"><h2>Opérations</h2></div><div id="financeList" class="data-list empty-state">Aucune opération enregistrée.</div></article>
+      </section>
+
+      <section class="page" id="page-goals">
+        <div class="page-heading"><div><p class="eyebrow">PROGRESSION</p><h1>Mes objectifs</h1><p class="muted">Avance à ton rythme, étape par étape.</p></div></div>
+        <article class="panel"><form id="goalForm" class="inline-form"><label class="grow">Mon objectif<input id="goalTitle" required placeholder="Ex. Économiser 500 €"></label><button class="primary-btn">＋ Créer</button></form></article>
+        <article class="panel"><div class="panel-heading"><h2>Objectifs en cours</h2></div><div id="goalList" class="data-list empty-state">Aucun objectif pour le moment.</div></article>
+      </section>
+
+      <section class="page" id="page-notes">
+        <div class="page-heading"><div><p class="eyebrow">MÉMOIRE PERSONNELLE</p><h1>Notes</h1><p class="muted">Garde tes idées et informations importantes.</p></div></div>
+        <article class="panel"><form id="noteForm" class="note-form"><label>Titre<input id="noteTitle" required placeholder="Titre de ta note"></label><label>Contenu<textarea id="noteContent" rows="4" placeholder="Écris ce que tu souhaites garder…"></textarea></label><button class="primary-btn">Enregistrer la note</button></form></article>
+        <article class="panel"><div class="panel-heading"><h2>Mes notes</h2></div><div id="noteList" class="notes-grid empty-state">Aucune note enregistrée.</div></article>
+      </section>
+
+      <section class="page" id="page-stats">
+        <div class="page-heading"><div><p class="eyebrow">VUE D'ENSEMBLE</p><h1>Statistiques</h1><p class="muted">Retrouve les chiffres clés de ton organisation.</p></div></div>
+        <div class="stats-grid"><article class="stat-card"><small>Sessions de travail</small><strong id="statSessions">0</strong></article><article class="stat-card"><small>Temps total suivi</small><strong id="statHours">0 h</strong></article><article class="stat-card"><small>Tâches terminées</small><strong id="statDone">0</strong></article><article class="stat-card"><small>Notes créées</small><strong id="statNotes">0</strong></article></div>
+        <article class="panel"><h2>Ton activité</h2><p class="muted">Les statistiques se mettront à jour au fur et à mesure de ton utilisation de PULSE.</p><div class="stats-message">Chaque petite action compte. Continue comme ça !</div></article>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="page-heading"><div><p class="eyebrow">PERSONNALISATION</p><h1>Paramètres</h1><p class="muted">Configure ton espace PULSE.</p></div></div>
+        <article class="panel settings-panel"><label>Ton prénom<input id="settingsName" placeholder="Ton prénom"></label><button class="primary-btn" id="saveSettings">Enregistrer</button><div class="notice">
+  <b>Stockage cloud</b>
+  <p>Tes données sont enregistrées en ligne sur ton compte PULSE. Tu peux retrouver tes informations en te connectant depuis un autre appareil. Une connexion Internet est nécessaire pour sauvegarder tes modifications.</p>
+</div><button class="danger-btn" id="exportData">Exporter mes données (JSON)</button><button class="danger-btn outline" id="clearData">Effacer toutes mes données</button>
+
+<button type="button" class="danger-btn" id="logoutBtn">
+  Se déconnecter
+</button></article>
+      </section>
+
+      <footer class="footer">PULSE <span>•</span> Ton organisation, à ton rythme.</footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+<script src="auth.js"></script>
+<script>
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+</script>
+</body>
+</html>
