@@ -1,4 +1,4 @@
-const CACHE = "pulse-cache-v4";
+const CACHE = "pulse-cache-v5";
 
 const ASSETS = [
   "./",
@@ -51,6 +51,13 @@ self.addEventListener("fetch", event => {
 
   if (event.request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
+  // Toujours récupérer la version depuis Internet
+if (url.pathname.endsWith("/version.json")) {
+  event.respondWith(
+    fetch(event.request, { cache: "no-store" })
+  );
+  return;
+}
 
   event.respondWith(
     (async () => {

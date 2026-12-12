@@ -613,3 +613,105 @@ mobileMedia.addEventListener("change", () => {
   renderWeek();
   updateCurrentTimeLine();
 });
+
+// PULSE - Détection des mises à jour
+
+const PULSE_VERSION = "1.1.2";
+
+let availableVersion = null;
+let ignoredVersion = null;
+
+async function checkForUpdate() {
+  try {
+    const response = await fetch(
+      "./version.json",
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) return;
+
+    const result = await response.json();
+
+    if (
+      result.version &&
+      result.version !== PULSE_VERSION &&
+      result.version !== ignoredVersion
+    ) {
+      availableVersion = result.version;
+
+      $("#updateVersion").textContent =
+        "Version " + availableVersion;
+
+      $("#updateModal").hidden = false;
+    }
+
+  } catch (error) {
+    console.log("Vérification des mises à jour impossible.");
+  }
+}
+
+$("#updateLater").addEventListener("click", () => {
+  ignoredVersion = availableVersion;
+  $("#updateModal").hidden = true;
+});
+
+setTimeout(checkForUpdate, 3000);
+
+setInterval(checkForUpdate, 60000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    checkForUpdate();
+  }
+});
+
+// PULSE - Installation de la mise à jour
+
+$("#updateNow").addEventListener("click", async () => {
+    if (!confirm(
+    "As-tu enregistré toutes tes modifications ? Les formulaires non enregistrés seront perdus pendant la mise à jour."
+  )) return;
+  
+  const button = $("#updateNow");
+  const message = $("#updateMessage");
+
+  button.disabled = true;
+  $("#updateLater").disabled = true;
+  $("#appShell").inert = true;
+
+  message.textContent = "Vérification des sauvegardes...";
+
+  try {
+    await saveQueue;
+
+    if (syncBlocked) {
+      throw new Error(
+        "Sauvegarde bloquée. Exporte tes données avant de continuer."
+      );
+    }
+
+    message.textContent = "Mise à jour en cours...";
+
+    if ("serviceWorker" in navigator) {
+      const registration =
+        await navigator.serviceWorker.getRegistration();
+
+      if (registration) {
+        await registration.update();
+      }
+    }
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.set("v", availableVersion);
+    url.searchParams.set("refresh", Date.now());
+
+    window.location.replace(url.href);
+
+  } catch (error) {
+    message.textContent = error.message;
+    button.disabled = false;
+    $("#updateLater").disabled = false;
+    $("#appShell").inert = false;
+  }
+});

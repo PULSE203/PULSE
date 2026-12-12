@@ -284,6 +284,37 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <!-- PULSE - Notification de mise à jour -->
+<div id="updateModal" class="update-modal" hidden>
+
+  <div class="update-card">
+
+    <div class="update-icon">
+      <i data-lucide="refresh-cw"></i>
+    </div>
+
+    <h2>Mise à jour disponible</h2>
+
+    <p>
+      Une nouvelle version de PULSE est disponible.
+      Profite des dernières améliorations.
+    </p>
+
+    <span id="updateVersion"></span>
+
+    <button type="button" id="updateNow" class="primary-btn">
+      Mettre à jour maintenant
+    </button>
+
+    <button type="button" id="updateLater" class="text-btn">
+      Plus tard
+    </button>
+
+    <p id="updateMessage" role="status"></p>
+
+  </div>
+
+</div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
 <script src="app.js"></script>
