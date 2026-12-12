@@ -1,9 +1,11 @@
-const STORE_KEY = "pulse_v1_data";
+const STOeventReminderE_KEY = "pulse_v1_data";
 
 const defaultData = {
   name: "",
   lastName: "",
   profilePhoto: null,
+  notifications: [],
+  reminderHistory: [],
   tasks: [],
   events: [],
   sessions: [],
@@ -80,8 +82,12 @@ function updateSyncStatus() {
   }
 }
 
-function save() {
-  renderAll();
+function save(refresh = true) {
+  if (refresh) {
+    renderAll();
+  } else {
+    renderNotifications();
+  }
 
   if (!currentUser) return;
 
@@ -443,6 +449,7 @@ function editEvent(eventId) {
   $("#eventTime").value = e.time || "09:00";
   $("#eventEndTime").value = e.endTime || e.time || "10:00";
   $("#eventColor").value = e.color || "#469bff";
+  $("#eventReminder").value = e.reminder ?? "none";
 
   $("#eventFormHeading").textContent = "Modifier l'événement";
   $("#eventSubmit").textContent = "Enregistrer";
@@ -491,6 +498,7 @@ function renderGoals(){$("#dashGoals").textContent=data.goals.length;$("#goalLis
 function renderNotes(){$("#noteList").classList.toggle("empty-state",!data.notes.length);$("#noteList").innerHTML=data.notes.length?[...data.notes].reverse().map(n=>`<div class="note-card"><div class="panel-heading"><b>${escapeHTML(n.title)}</b><button class="delete-btn" data-del-note="${n.id}">×</button></div><p>${escapeHTML(n.content)}</p><small class="muted">${new Date(n.date).toLocaleDateString("fr-FR")}</small></div>`).join(""):"Aucune note enregistrée.";$$("[data-del-note]").forEach(b=>b.onclick=()=>{data.notes=data.notes.filter(n=>n.id!==b.dataset.delNote);save()})}
 function renderStats(){const seconds=data.sessions.reduce((a,s)=>a+s.seconds,0);$("#statSessions").textContent=data.sessions.length;$("#statHours").textContent=(seconds/3600).toFixed(1).replace(".",",")+" h";$("#statDone").textContent=data.tasks.filter(t=>t.done).length;$("#statNotes").textContent=data.notes.length}
 function renderAll() {
+  renderNotifications();
   renderProfileAvatar();
   renderTasks();
   renderEvents();
@@ -513,11 +521,14 @@ $("#taskForm").addEventListener("submit",e=>{e.preventDefault();data.tasks.push(
 $("#eventForm").addEventListener("submit", e => {
   e.preventDefault();
 
+  if (!currentUser || syncBlocked) return;
+
   const title = $("#eventTitle").value.trim();
   const date = $("#eventDate").value;
   const time = $("#eventTime").value;
   const endTime = $("#eventEndTime").value;
   const color = $("#eventColor").value;
+  const reminder = $("#eventReminder").value;
 
   if (endTime <= time) {
     toast("L'heure de fin doit être après l'heure de début.");
@@ -533,7 +544,8 @@ $("#eventForm").addEventListener("submit", e => {
         date,
         time,
         endTime,
-        color
+        color,
+        reminder
       });
     }
 
@@ -545,7 +557,8 @@ $("#eventForm").addEventListener("submit", e => {
       date,
       time,
       endTime,
-      color
+      color,
+      reminder
     });
 
     toast("Événement ajouté.");
@@ -627,7 +640,7 @@ mobileMedia.addEventListener("change", () => {
 
 // PULSE - Détection des mises à jour
 
-const PULSE_VERSION = "1.1.5";
+const PULSE_VERSION = "1.2.0";
 
 let availableVersion = null;
 let ignoredVersion = null;
@@ -1052,3 +1065,320 @@ $("#mobileMore").addEventListener("click", () => {
 $("#changeProfilePhoto").addEventListener("click", () => {
   $("#avatarInput").click();
 });
+
+// PULSE V1.2 - Centre de notifications
+
+const notificationBtn = $("#notificationBtn");
+const notificationPanel = $("#notificationPanel");
+
+function openNotifications() {
+  if (!currentUser) return;
+
+  notificationPanel.hidden = false;
+  notificationBtn.setAttribute("aria-expanded", "true");
+}
+
+function closeNotifications() {
+  notificationPanel.hidden = true;
+  notificationBtn.setAttribute("aria-expanded", "false");
+}
+
+// Ouverture et fermeture avec la cloche
+
+notificationBtn.addEventListener("click", () => {
+  if (notificationPanel.hidden) {
+    openNotifications();
+  } else {
+    closeNotifications();
+  }
+});
+
+// Fermeture avec la croix
+
+$("#closeNotifications").addEventListener("click", () => {
+  closeNotifications();
+});
+
+// Fermeture en cliquant en dehors du panneau
+
+document.addEventListener("click", event => {
+  if (
+    !notificationPanel.hidden &&
+    !notificationPanel.contains(event.target) &&
+    !notificationBtn.contains(event.target)
+  ) {
+    closeNotifications();
+  }
+});
+
+// Fermeture avec la touche Échap
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeNotifications();
+  }
+});
+
+// PULSE V1.2 - Gestion des notifications
+
+function renderNotifications() {
+  const notifications = data.notifications || [];
+  const badge = $("#notificationBadge");
+  const list = $("#notificationList");
+
+  const unread = notifications.filter(n => !n.read).length;
+
+  badge.textContent = unread > 99 ? "99+" : unread;
+  badge.hidden = unread === 0;
+
+  if (notifications.length === 0) {
+    list.innerHTML = `
+      <div class="notification-empty">
+        <i data-lucide="bell-off"></i>
+        <p>Aucune notification</p>
+        <small>Tu es à jour !</small>
+      </div>
+    `;
+  } else {
+    list.innerHTML = [...notifications].reverse().map(n => `
+      <div class="notification-item ${n.read ? "" : "unread"}">
+
+        <div class="notification-icon">
+          <i data-lucide="${
+            n.type === "event" ? "calendar-clock" :
+            n.type === "task" ? "list-checks" : "bell"
+          }"></i>
+        </div>
+
+        <div class="notification-content">
+          <b>${escapeHTML(n.title)}</b>
+          <p>${escapeHTML(n.message)}</p>
+          <small>
+            ${new Date(n.date).toLocaleString("fr-FR")}
+          </small>
+        </div>
+
+        ${n.read ? "" : '<span class="notification-unread-dot"></span>'}
+
+      </div>
+    `).join("");
+  }
+
+  $("#markAllNotifications").disabled = unread === 0;
+  $("#clearNotifications").disabled = notifications.length === 0;
+
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+}
+
+function addNotification(title, message, type = "info") {
+  if (!currentUser || syncBlocked) return;
+
+  data.notifications.push({
+    id: id(),
+    title,
+    message,
+    type,
+    date: new Date().toISOString(),
+    read: false
+  });
+
+  save();
+}
+
+// Marquer toutes les notifications comme lues
+
+$("#markAllNotifications").addEventListener("click", () => {
+  if (!currentUser || syncBlocked) return;
+
+  data.notifications.forEach(n => {
+    n.read = true;
+  });
+
+  save();
+});
+
+// Effacer les notifications
+
+$("#clearNotifications").addEventListener("click", () => {
+  if (!currentUser || syncBlocked) return;
+  if (!data.notifications.length) return;
+
+  if (!confirm("Effacer toutes tes notifications ?")) return;
+
+  data.notifications = [];
+
+  save();
+});
+
+// PULSE V1.2 - Rappels automatiques du planning
+
+function checkEventReminders() {
+  if (!currentUser || syncBlocked) return;
+  if (pendingSaves > 0 || $("#appShell").inert) return;
+
+  const now = Date.now();
+  let changed = false;
+
+  data.events.forEach(event => {
+    if (!["0", "5", "15", "30", "60", "1440"]
+      .includes(event.reminder)) return;
+
+    const eventTime = new Date(
+      event.date + "T" + event.time + ":00"
+    ).getTime();
+
+    if (!Number.isFinite(eventTime)) return;
+
+    const reminderTime =
+      eventTime - Number(event.reminder) * 60000;
+
+    const reminderKey =
+      `${event.id}-${event.date}-${event.time}-${event.reminder}`;
+
+    if (
+      now >= reminderTime &&
+      now <= eventTime + 60000 &&
+      !data.reminderHistory.includes(reminderKey)
+    ) {
+      data.reminderHistory.push(reminderKey);
+
+      data.notifications.push({
+        id: id(),
+        title: "Rappel du planning",
+        message: `${event.title} — prévu à ${event.time}`,
+        type: "event",
+        date: new Date().toISOString(),
+        read: false
+      });
+
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    save(false);
+    toast("Tu as un nouveau rappel !");
+  }
+}
+
+// Vérification toutes les 5 secondes
+
+setInterval(checkEventReminders, 5000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    checkEventReminders();
+  }
+});
+
+// PULSE V1.2 - Notifications Push
+
+const VAPID_PUBLIC_KEY = "BBVyPKzWwXRVYy2sLUnsuMuZSpiK8THMBysEKbuVAKWM5H_9ZRatUiTh6KlKBTmTLtFdEkBVSNRqxOvn5Ekg8Ho";
+
+function vapidKeyToUint8Array(key) {
+  const padding = "=".repeat((4 - key.length % 4) % 4);
+
+  const base64 = (key + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+
+  const rawData = window.atob(base64);
+
+  return Uint8Array.from(
+    rawData,
+    char => char.charCodeAt(0)
+  );
+}
+
+// PULSE V1.2 - Autorisation des notifications
+
+const pushEnableButton = document.getElementById("enablePush");
+const pushStatusLabel = document.getElementById("pushStatus");
+const pushMessageLabel = document.getElementById("pushMessage");
+
+function refreshPushPermission() {
+  if (
+    !("Notification" in window) ||
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window)
+  ) {
+    pushStatusLabel.textContent = "Non compatibles";
+    pushEnableButton.disabled = true;
+    return;
+  }
+
+  pushEnableButton.disabled = Notification.permission === "denied";
+
+  if (Notification.permission === "granted") {
+    pushStatusLabel.textContent = "Autorisation accordée";
+  } else if (Notification.permission === "denied") {
+    pushStatusLabel.textContent = "Autorisation refusée";
+  } else {
+    pushStatusLabel.textContent = "Désactivées";
+  }
+}
+
+pushEnableButton.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const userId = currentUser.id;
+
+  pushEnableButton.disabled = true;
+  pushMessageLabel.textContent = "Connexion de l'appareil...";
+
+  try {
+    const permission = await Notification.requestPermission();
+
+    if (permission !== "granted") {
+      throw new Error("Autorisation non accordée.");
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidKeyToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+
+    const subscriptionData = subscription.toJSON();
+
+    if (currentUser?.id !== userId) {
+      throw new Error("Le compte a changé.");
+    }
+
+    const { error } = await supabaseClient
+      .from("push_subscriptions")
+      .upsert({
+        user_id: userId,
+        endpoint: subscriptionData.endpoint,
+        p256dh: subscriptionData.keys.p256dh,
+        auth: subscriptionData.keys.auth,
+        device_name: navigator.userAgent
+      }, {
+        onConflict: "endpoint"
+      });
+
+    if (error) throw error;
+
+    pushStatusLabel.textContent = "Appareil connecté";
+    pushStatusLabel.classList.add("active");
+
+    pushMessageLabel.textContent =
+      "Cet appareil est enregistré avec succès.";
+
+  } catch (error) {
+    refreshPushPermission();
+    pushMessageLabel.textContent = "Erreur : " + error.message;
+  } finally {
+    pushEnableButton.disabled =
+      Notification.permission === "denied";
+  }
+});
+
+refreshPushPermission();

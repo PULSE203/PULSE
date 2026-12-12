@@ -1,4 +1,4 @@
-const CACHE = "pulse-cache-v5";
+const CACHE = "pulse-cache-v6";
 
 const ASSETS = [
   "./",
@@ -82,5 +82,28 @@ if (url.pathname.endsWith("/version.json")) {
           || Response.error();
       }
     })()
+  );
+});
+
+// PULSE V1.2 - Reception des notifications Push
+
+self.addEventListener("push", event => {
+  let payload = {};
+
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(
+      payload.title || "PULSE",
+      {
+        body: payload.body || "Tu as un nouveau rappel.",
+        icon: "./icons/pulse-192.png",
+        badge: "./icons/pulse-192.png"
+      }
+    )
   );
 });

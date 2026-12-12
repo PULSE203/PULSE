@@ -1440,3 +1440,110 @@ html {
     min-width: 34px;
   }
 }
+
+/* PULSE V1.2 - Notifications Push */
+
+.push-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  margin: 20px 0;
+  background: linear-gradient(135deg, #142238, #0d1726);
+  border: 1px solid #263a52;
+  border-radius: 16px;
+}
+
+.push-settings-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.push-settings-header svg {
+  width: 25px;
+  height: 25px;
+  color: #469bff;
+  flex-shrink: 0;
+}
+
+.push-settings-header h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.push-settings p {
+  margin: 0;
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.push-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid #263a52;
+  border-bottom: 1px solid #263a52;
+  font-size: 13px;
+}
+
+#pushStatus {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+#pushStatus.active {
+  color: #34d399;
+}
+
+#pushStatus.error {
+  color: #f87171;
+}
+
+#enablePush,
+#disablePush {
+  width: 100%;
+}
+
+#enablePush svg {
+  width: 18px;
+  height: 18px;
+}
+
+#disablePush[hidden] {
+  display: none !important;
+}
+
+#pushMessage:empty {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .push-settings {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .push-settings-header h2 {
+    font-size: 17px;
+  }
+}
+
+/* Alignement du bouton Notifications Push */
+
+#enablePush {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#enablePush svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+}

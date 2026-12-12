@@ -172,7 +172,30 @@ document.getElementById("appShell").inert = false;
   return;
 }
 
-    const { error } = await supabaseClient.auth.signOut({
+    // PULSE V1.2 - Désactivation du Push à la déconnexion
+
+    if ("serviceWorker" in navigator && "PushManager" in window) {
+      const registration =
+        await navigator.serviceWorker.getRegistration();
+
+      if (registration) {
+        const subscription =
+          await registration.pushManager.getSubscription();
+
+        if (subscription && currentUser) {
+          const { error: pushError } = await supabaseClient
+            .from("push_subscriptions")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("endpoint", subscription.endpoint);
+
+          if (pushError) throw pushError;
+
+          await subscription.unsubscribe();
+        }
+      }
+    }    
+const { error } = await supabaseClient.auth.signOut({
       scope: "local"
     });
 

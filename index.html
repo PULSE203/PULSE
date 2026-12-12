@@ -248,7 +248,35 @@
     <option value="#22d3ee">Cyan</option>
     <option value="#94a3b8">Gris</option>
   </select>
-</label> <button class="primary-btn" id="eventSubmit">＋ Ajouter</button><button class="secondary-btn" id="eventCancel" type="button" hidden>Annuler</button></form>
+</label>
+
+<!-- PULSE V1.2 - Rappel de l'événement -->
+
+<label>
+  Me rappeler
+
+  <select id="eventReminder">
+    <option value="none">Aucun rappel</option>
+    <option value="0">À l'heure de l'événement</option>
+    <option value="5">5 minutes avant</option>
+    <option value="15">15 minutes avant</option>
+    <option value="30">30 minutes avant</option>
+    <option value="60">1 heure avant</option>
+    <option value="1440">1 jour avant</option>
+  </select>
+
+</label>
+
+<button class="primary-btn" id="eventSubmit">
+  ＋ Ajouter
+</button>
+
+<button class="secondary-btn" id="eventCancel"
+        type="button" hidden>
+  Annuler
+</button>
+
+</form>
         </article>
         <article class="panel"><div class="panel-heading"><h2>Mes événements</h2><span class="muted" id="eventCount">0 événement</span></div><div id="eventList" class="data-list empty-state">Aucun événement ajouté.</div></article>
       </section>
@@ -334,6 +362,38 @@
   <button type="button" class="primary-btn" id="saveSettings">
     Enregistrer mon profil
   </button>
+  <!-- PULSE V1.2 - Notifications Push -->
+
+<div class="push-settings">
+
+  <div class="push-settings-header">
+    <i data-lucide="bell-ring"></i>
+    <h2>Notifications Push</h2>
+  </div>
+
+  <p class="muted">
+    Reçois tes rappels même lorsque PULSE est fermé.
+  </p>
+
+  <div class="push-status-row">
+    <span>Statut des notifications</span>
+    <span id="pushStatus">Non configurées</span>
+  </div>
+
+  <button type="button" class="primary-btn"
+          id="enablePush" disabled>
+    <i data-lucide="bell"></i>
+    Activer les notifications
+  </button>
+
+  <button type="button" class="secondary-btn"
+          id="disablePush" hidden>
+    Désactiver les notifications
+  </button>
+
+  <p id="pushMessage" class="muted" role="status"></p>
+
+</div>
 
   <div class="notice">
   <b>Stockage cloud</b>
