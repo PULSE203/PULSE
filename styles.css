@@ -725,3 +725,49 @@ body {
   }
 
 }
+
+/* PULSE - Barre supérieure iPhone */
+
+html {
+  background-color: #080f1c;
+  color-scheme: dark;
+}
+
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* PULSE - Correction des champs sur iPhone */
+
+@media (max-width: 768px) {
+
+  #eventForm {
+    min-width: 0;
+    width: 100%;
+  }
+
+  #eventForm label {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  #eventForm input,
+  #eventForm select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+
+  #eventForm input[type="date"],
+  #eventForm input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+}
