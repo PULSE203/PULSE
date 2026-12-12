@@ -160,6 +160,21 @@
         <button class="mobile-menu" id="menuToggle" aria-label="Ouvrir le menu">☰</button>
         <div class="breadcrumb">Mon espace <span>/</span> <b id="pageName">Tableau de bord</b></div>
         <div class="top-actions">
+          <!-- PULSE V1.2 - Notifications -->
+
+<button type="button"
+        id="notificationBtn"
+        class="notification-btn"
+        aria-label="Notifications"
+        aria-expanded="false">
+
+  <i data-lucide="bell"></i>
+
+  <span id="notificationBadge"
+        class="notification-badge"
+        hidden>0</span>
+
+</button>
 
   <div id="syncStatus" class="sync-status" role="status">
     <span id="syncDot" class="sync-dot"></span>
@@ -167,7 +182,14 @@
   </div>
 
   <span class="today-label" id="todayLabel"></span>
-  <div class="avatar">B</div>
+  <button type="button" class="avatar" id="profileAvatar"
+        aria-label="Modifier ma photo de profil">
+  <span id="avatarInitial">B</span>
+  <img id="avatarImage" alt="Photo de profil" hidden>
+</button>
+
+<input type="file" id="avatarInput"
+       accept="image/jpeg,image/png,image/webp" hidden>
 
 </div>
       </header>
@@ -270,20 +292,200 @@
 
       <section class="page" id="page-settings">
         <div class="page-heading"><div><p class="eyebrow">PERSONNALISATION</p><h1>Paramètres</h1><p class="muted">Configure ton espace PULSE.</p></div></div>
-        <article class="panel settings-panel"><label>Ton prénom<input id="settingsName" placeholder="Ton prénom"></label><button class="primary-btn" id="saveSettings">Enregistrer</button><div class="notice">
+        <article class="panel settings-panel">
+
+  <!-- PULSE - Profil personnel -->
+
+  <div class="profile-header">
+
+    <div class="profile-large-avatar">
+      <span id="profileLargeInitial">B</span>
+      <img id="profileLargeImage" alt="Photo de profil" hidden>
+    </div>
+
+    <h2 id="profileFullName">Mon profil</h2>
+
+    <p class="muted">Membre PULSE</p>
+
+    <button type="button" class="secondary-btn"
+            id="changeProfilePhoto">
+      <i data-lucide="camera"></i>
+      Modifier ma photo
+    </button>
+
+  </div>
+
+  <div class="profile-fields">
+
+    <label>Prénom
+      <input id="settingsName" placeholder="Ton prénom">
+    </label>
+
+    <label>Nom de famille
+      <input id="settingsLastName" placeholder="Ton nom">
+    </label>
+
+    <label>Adresse e-mail
+      <input id="settingsEmail" type="email" readonly>
+    </label>
+
+  </div>
+
+  <button type="button" class="primary-btn" id="saveSettings">
+    Enregistrer mon profil
+  </button>
+
+  <div class="notice">
   <b>Stockage cloud</b>
   <p>Tes données sont enregistrées en ligne sur ton compte PULSE. Tu peux retrouver tes informations en te connectant depuis un autre appareil. Une connexion Internet est nécessaire pour sauvegarder tes modifications.</p>
-</div><button class="danger-btn" id="exportData">Exporter mes données (JSON)</button><button class="danger-btn outline" id="clearData">Effacer toutes mes données</button>
+</div>
+<button type="button" class="secondary-btn" id="removeProfilePhoto">
+  Supprimer ma photo de profil
+</button>
+<button class="danger-btn" id="exportData">Exporter mes données (JSON)</button><button class="danger-btn outline" id="clearData">Effacer toutes mes données</button>
 
 <button type="button" class="danger-btn" id="logoutBtn">
   Se déconnecter
 </button></article>
       </section>
 
+      <!-- PULSE - Navigation mobile -->
+<nav class="mobile-nav" id="mobileNav">
+
+  <button type="button" class="mobile-nav-item active"
+          data-page="dashboard">
+    <i data-lucide="house"></i>
+    <span>Accueil</span>
+  </button>
+
+  <button type="button" class="mobile-nav-item"
+          data-page="schedule">
+    <i data-lucide="calendar-days"></i>
+    <span>Planning</span>
+  </button>
+
+  <button type="button" class="mobile-nav-item"
+          data-page="tasks">
+    <i data-lucide="list-checks"></i>
+    <span>Tâches</span>
+  </button>
+
+  <button type="button" class="mobile-nav-item"
+          data-page="finance">
+    <i data-lucide="wallet"></i>
+    <span>Finances</span>
+  </button>
+
+  <button type="button" class="mobile-nav-item"
+          id="mobileMore">
+    <i data-lucide="menu"></i>
+    <span>Plus</span>
+  </button>
+
+</nav>
       <footer class="footer">PULSE <span>•</span> Ton organisation, à ton rythme.</footer>
     </main>
   </div>
+  <!-- PULSE - Recadrage de la photo de profil -->
+
+<div id="cropModal" class="crop-modal" hidden>
+
+  <div class="crop-card">
+
+    <h2>Recadrer ma photo</h2>
+
+    <div class="crop-preview">
+      <canvas id="cropCanvas" width="300" height="300"></canvas>
+      <div class="crop-circle"></div>
+    </div>
+
+    <p class="muted">
+      Déplace ta photo pour ajuster le cadrage.
+    </p>
+
+    <div class="crop-zoom">
+      <i data-lucide="zoom-out"></i>
+
+      <input type="range" id="cropZoom"
+             min="1" max="4" step="0.01" value="1">
+
+      <i data-lucide="zoom-in"></i>
+    </div>
+
+    <button type="button" class="text-btn" id="cropReset">
+      Réinitialiser le cadrage
+    </button>
+
+    <div class="crop-actions">
+
+      <button type="button" class="secondary-btn" id="cropCancel">
+        Annuler
+      </button>
+
+      <button type="button" class="primary-btn" id="cropConfirm">
+        Valider
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
   <div class="toast" id="toast" role="status"></div>
+  <!-- PULSE V1.2 - Centre de notifications -->
+
+<div id="notificationPanel"
+     class="notification-panel"
+     hidden>
+
+  <div class="notification-header">
+
+    <h2>Notifications</h2>
+
+    <button type="button"
+            id="closeNotifications"
+            class="notification-close"
+            aria-label="Fermer les notifications">
+
+      <i data-lucide="x"></i>
+
+    </button>
+
+  </div>
+
+  <button type="button"
+          id="markAllNotifications"
+          class="text-btn">
+
+    Tout marquer comme lu
+
+  </button>
+
+  <div id="notificationList"
+       class="notification-list">
+
+    <div class="notification-empty">
+
+      <i data-lucide="bell-off"></i>
+
+      <p>Aucune notification</p>
+
+      <small>Tu es à jour !</small>
+
+    </div>
+
+  </div>
+
+  <button type="button"
+          id="clearNotifications"
+          class="text-btn">
+
+    Effacer les notifications
+
+  </button>
+
+</div> 
+
   <!-- PULSE - Notification de mise à jour -->
 <div id="updateModal" class="update-modal" hidden>
 

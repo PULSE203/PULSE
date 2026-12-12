@@ -2,6 +2,8 @@ const STORE_KEY = "pulse_v1_data";
 
 const defaultData = {
   name: "",
+  lastName: "",
+  profilePhoto: null,
   tasks: [],
   events: [],
   sessions: [],
@@ -162,9 +164,9 @@ function go(page) {
     p.classList.toggle("active", p.id === "page-" + page)
   );
 
-  $$(".nav-item[data-page]").forEach(b =>
-    b.classList.toggle("active", b.dataset.page === page)
-  );
+  $$(".nav-item[data-page], .mobile-nav-item[data-page]").forEach(b => {
+  b.classList.toggle("active", b.dataset.page === page);
+  });
 
   $("#pageName").textContent = ({
     dashboard: "Tableau de bord",
@@ -489,6 +491,7 @@ function renderGoals(){$("#dashGoals").textContent=data.goals.length;$("#goalLis
 function renderNotes(){$("#noteList").classList.toggle("empty-state",!data.notes.length);$("#noteList").innerHTML=data.notes.length?[...data.notes].reverse().map(n=>`<div class="note-card"><div class="panel-heading"><b>${escapeHTML(n.title)}</b><button class="delete-btn" data-del-note="${n.id}">×</button></div><p>${escapeHTML(n.content)}</p><small class="muted">${new Date(n.date).toLocaleDateString("fr-FR")}</small></div>`).join(""):"Aucune note enregistrée.";$$("[data-del-note]").forEach(b=>b.onclick=()=>{data.notes=data.notes.filter(n=>n.id!==b.dataset.delNote);save()})}
 function renderStats(){const seconds=data.sessions.reduce((a,s)=>a+s.seconds,0);$("#statSessions").textContent=data.sessions.length;$("#statHours").textContent=(seconds/3600).toFixed(1).replace(".",",")+" h";$("#statDone").textContent=data.tasks.filter(t=>t.done).length;$("#statNotes").textContent=data.notes.length}
 function renderAll() {
+  renderProfileAvatar();
   renderTasks();
   renderEvents();
   renderUpcomingEvents();
@@ -504,6 +507,7 @@ function renderAll() {
     : " !";
 
   $("#settingsName").value = data.name || "";
+$("#settingsLastName").value = data.lastName || "";
 }
 $("#taskForm").addEventListener("submit",e=>{e.preventDefault();data.tasks.push({id:id(),title:$("#taskTitle").value.trim(),priority:$("#taskPriority").value,done:false});$("#taskTitle").value="";save();toast("Tâche ajoutée.")});
 $("#eventForm").addEventListener("submit", e => {
@@ -576,7 +580,14 @@ $("#timerStop").addEventListener("click",()=>{if(!data.timer)return;const second
 $("#financeForm").addEventListener("submit",e=>{e.preventDefault();data.transactions.push({id:id(),title:$("#financeTitle").value.trim(),amount:Number($("#financeAmount").value),type:$("#financeType").value,date:new Date().toISOString()});$("#financeTitle").value="";$("#financeAmount").value="";save();toast("Opération ajoutée.")});
 $("#goalForm").addEventListener("submit",e=>{e.preventDefault();data.goals.push({id:id(),title:$("#goalTitle").value.trim()});$("#goalTitle").value="";save();toast("Objectif créé.")});
 $("#noteForm").addEventListener("submit",e=>{e.preventDefault();data.notes.push({id:id(),title:$("#noteTitle").value.trim(),content:$("#noteContent").value.trim(),date:new Date().toISOString()});$("#noteTitle").value="";$("#noteContent").value="";save();toast("Note enregistrée.")});
-$("#saveSettings").addEventListener("click",()=>{data.name=$("#settingsName").value.trim();save();toast("Profil mis à jour.")});
+$("#saveSettings").addEventListener("click", () => {
+  if (!currentUser || syncBlocked) return;
+
+  data.name = $("#settingsName").value.trim();
+  data.lastName = $("#settingsLastName").value.trim();
+
+  save();
+});
 $("#exportData").addEventListener("click",()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="pulse-sauvegarde.json";a.click();URL.revokeObjectURL(url);toast("Export préparé.")});
 $("#clearData").addEventListener("click", () => {
   if (!currentUser) return;
@@ -616,7 +627,7 @@ mobileMedia.addEventListener("change", () => {
 
 // PULSE - Détection des mises à jour
 
-const PULSE_VERSION = "1.1.4";
+const PULSE_VERSION = "1.1.5";
 
 let availableVersion = null;
 let ignoredVersion = null;
@@ -727,3 +738,317 @@ versionLabel.style.fontSize = "13px";
 versionLabel.style.marginTop = "25px";
 
 document.getElementById("page-settings").appendChild(versionLabel);
+
+// PULSE - Importation de la photo de profil
+
+const profileAvatar = document.getElementById("profileAvatar");
+const avatarInput = document.getElementById("avatarInput");
+const avatarImage = document.getElementById("avatarImage");
+const avatarInitial = document.getElementById("avatarInitial");
+
+profileAvatar.addEventListener("click", () => {
+  avatarInput.click();
+});
+
+// PULSE V1.2 - Recadrage manuel de la photo
+
+const cropModal = $("#cropModal");
+const cropCanvas = $("#cropCanvas");
+const cropCtx = cropCanvas.getContext("2d");
+const cropZoom = $("#cropZoom");
+
+let cropImage = null;
+let cropUserId = null;
+let cropRequest = 0;
+let cropScale = 1;
+let cropX = 0;
+let cropY = 0;
+let cropDragging = false;
+let cropPointerId = null;
+let cropLastX = 0;
+let cropLastY = 0;
+let cropPreviousFocus = null;
+
+function drawCrop() {
+  if (!cropImage) return;
+
+  const width = cropImage.naturalWidth * cropScale;
+  const height = cropImage.naturalHeight * cropScale;
+
+  cropX = Math.min(0, Math.max(300 - width, cropX));
+  cropY = Math.min(0, Math.max(300 - height, cropY));
+
+  cropCtx.fillStyle = "#101c2c";
+  cropCtx.fillRect(0, 0, 300, 300);
+
+  cropCtx.drawImage(
+    cropImage,
+    cropX,
+    cropY,
+    width,
+    height
+  );
+}
+
+function resetCrop() {
+  if (!cropImage) return;
+
+  cropZoom.value = "1";
+
+  cropScale = Math.max(
+    300 / cropImage.naturalWidth,
+    300 / cropImage.naturalHeight
+  );
+
+  cropX = (300 - cropImage.naturalWidth * cropScale) / 2;
+  cropY = (300 - cropImage.naturalHeight * cropScale) / 2;
+
+  drawCrop();
+}
+
+function closeCrop() {
+  cropModal.hidden = true;
+  cropImage = null;
+  cropUserId = null;
+  cropDragging = false;
+  cropPointerId = null;
+  cropRequest++;
+
+  cropCtx.clearRect(0, 0, 300, 300);
+
+  $("#appShell").inert = false;
+
+  cropPreviousFocus?.focus();
+  cropPreviousFocus = null;
+}
+
+avatarInput.addEventListener("change", () => {
+  const file = avatarInput.files[0];
+  avatarInput.value = "";
+
+  if (!file || !currentUser || syncBlocked) return;
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    alert("Choisis une image JPG, PNG ou WEBP.");
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    alert("La photo ne doit pas dépasser 10 Mo.");
+    return;
+  }
+
+  const userId = currentUser.id;
+  const request = ++cropRequest;
+
+  const image = new Image();
+  const imageURL = URL.createObjectURL(file);
+
+  image.onload = () => {
+    URL.revokeObjectURL(imageURL);
+
+    if (
+      request !== cropRequest ||
+      currentUser?.id !== userId ||
+      syncBlocked ||
+      $("#appShell").inert
+    ) return;
+
+    cropImage = image;
+    cropUserId = userId;
+    cropPreviousFocus = document.activeElement;
+
+    resetCrop();
+
+    cropModal.hidden = false;
+    $("#appShell").inert = true;
+    cropZoom.focus();
+  };
+
+  image.onerror = () => {
+    URL.revokeObjectURL(imageURL);
+    alert("Impossible de lire cette photo.");
+  };
+
+  image.src = imageURL;
+});
+
+// Zoom de la photo
+
+cropZoom.addEventListener("input", () => {
+  if (!cropImage) return;
+
+  const oldScale = cropScale;
+
+  const baseScale = Math.max(
+    300 / cropImage.naturalWidth,
+    300 / cropImage.naturalHeight
+  );
+
+  cropScale = baseScale * Number(cropZoom.value);
+
+  const ratio = cropScale / oldScale;
+
+  cropX = 150 - (150 - cropX) * ratio;
+  cropY = 150 - (150 - cropY) * ratio;
+
+  drawCrop();
+});
+
+// Déplacement avec la souris ou le doigt
+
+cropCanvas.addEventListener("pointerdown", event => {
+  if (!cropImage || cropDragging) return;
+
+  cropDragging = true;
+  cropPointerId = event.pointerId;
+  cropLastX = event.clientX;
+  cropLastY = event.clientY;
+
+  cropCanvas.setPointerCapture(event.pointerId);
+});
+
+cropCanvas.addEventListener("pointermove", event => {
+  if (!cropDragging || event.pointerId !== cropPointerId) return;
+
+  const rect = cropCanvas.getBoundingClientRect();
+
+  cropX += (event.clientX - cropLastX) * 300 / rect.width;
+  cropY += (event.clientY - cropLastY) * 300 / rect.height;
+
+  cropLastX = event.clientX;
+  cropLastY = event.clientY;
+
+  drawCrop();
+});
+
+function stopCropDragging(event) {
+  if (event.pointerId !== cropPointerId) return;
+
+  cropDragging = false;
+  cropPointerId = null;
+}
+
+cropCanvas.addEventListener("pointerup", stopCropDragging);
+cropCanvas.addEventListener("pointercancel", stopCropDragging);
+cropCanvas.addEventListener("lostpointercapture", stopCropDragging);
+
+// Réinitialisation et annulation
+
+$("#cropReset").addEventListener("click", resetCrop);
+
+$("#cropCancel").addEventListener("click", closeCrop);
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !cropModal.hidden) {
+    closeCrop();
+  }
+});
+
+// Validation et sauvegarde
+
+$("#cropConfirm").addEventListener("click", () => {
+  if (!cropImage) return;
+
+  if (
+    !currentUser ||
+    currentUser.id !== cropUserId ||
+    syncBlocked
+  ) {
+    closeCrop();
+    alert("Impossible de sauvegarder la photo actuellement.");
+    return;
+  }
+
+  const finalCanvas = document.createElement("canvas");
+
+  finalCanvas.width = 256;
+  finalCanvas.height = 256;
+
+  const finalCtx = finalCanvas.getContext("2d");
+
+  finalCtx.drawImage(cropCanvas, 0, 0, 256, 256);
+
+  data.profilePhoto = finalCanvas.toDataURL(
+    "image/jpeg",
+    0.85
+  );
+
+  closeCrop();
+  save();
+});
+
+// PULSE - Affichage de la photo sauvegardée
+
+function renderProfileAvatar() {
+  const fullName = [data.name, data.lastName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  const letter = (fullName || currentUser?.email || "?")
+    .charAt(0)
+    .toUpperCase();
+
+  const hasPhoto =
+    typeof data.profilePhoto === "string" &&
+    data.profilePhoto.startsWith("data:image/jpeg;base64,");
+
+  const avatars = [
+    ["avatarImage", "avatarInitial"],
+    ["profileLargeImage", "profileLargeInitial"]
+  ];
+
+  avatars.forEach(([imageId, initialId]) => {
+    const photo = document.getElementById(imageId);
+    const initial = document.getElementById(initialId);
+
+    initial.textContent = letter;
+
+    if (hasPhoto) {
+      photo.src = data.profilePhoto;
+      photo.hidden = false;
+      initial.hidden = true;
+    } else {
+      photo.removeAttribute("src");
+      photo.hidden = true;
+      initial.hidden = false;
+    }
+  });
+
+  $("#profileFullName").textContent = fullName || "Mon profil";
+  $("#settingsEmail").value = currentUser?.email || "";
+}
+
+// PULSE - Suppression de la photo de profil
+
+document.getElementById("removeProfilePhoto")
+  .addEventListener("click", () => {
+
+    if (!currentUser || syncBlocked) return;
+
+    if (!data.profilePhoto) {
+      alert("Tu n'as pas de photo de profil.");
+      return;
+    }
+
+    if (!confirm("Veux-tu supprimer ta photo de profil ?")) {
+      return;
+    }
+
+    data.profilePhoto = null;
+
+    save();
+  });
+
+  // PULSE V1.2 - Bouton Plus du menu mobile
+
+$("#mobileMore").addEventListener("click", () => {
+  $("#sidebar").classList.toggle("open");
+});
+
+// PULSE V1.2 - Modification de la photo depuis le profil
+
+$("#changeProfilePhoto").addEventListener("click", () => {
+  $("#avatarInput").click();
+});
