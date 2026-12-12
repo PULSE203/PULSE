@@ -616,7 +616,7 @@ mobileMedia.addEventListener("change", () => {
 
 // PULSE - Détection des mises à jour
 
-const PULSE_VERSION = "1.1.2";
+const PULSE_VERSION = "1.1.3";
 
 let availableVersion = null;
 let ignoredVersion = null;
