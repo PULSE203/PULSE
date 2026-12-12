@@ -715,3 +715,15 @@ $("#updateNow").addEventListener("click", async () => {
     $("#appShell").inert = false;
   }
 });
+
+// PULSE - Affichage de la version actuelle
+
+const versionLabel = document.createElement("p");
+
+versionLabel.textContent = "PULSE • Version " + PULSE_VERSION;
+versionLabel.style.textAlign = "center";
+versionLabel.style.color = "#94a3b8";
+versionLabel.style.fontSize = "13px";
+versionLabel.style.marginTop = "25px";
+
+document.getElementById("page-settings").appendChild(versionLabel);
