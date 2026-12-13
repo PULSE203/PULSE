@@ -1,4 +1,4 @@
-const CACHE = "pulse-cache-v6";
+const CACHE = "pulse-cache-v7";
 
 const ASSETS = [
   "./",
@@ -8,7 +8,6 @@ const ASSETS = [
   "./auth.js",
   "./supabase.js",
   "./manifest.webmanifest",
-  "./icons/pulse.svg",
   "./icons/pulse-180.png",
   "./icons/pulse-192.png",
   "./icons/pulse-512.png"

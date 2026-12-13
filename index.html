@@ -8,19 +8,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="PULSE — ton espace personnel pour t'organiser.">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/pulse.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/pulse.svg">
+  <link rel="icon" href="icons/pulse-192.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
   <title>PULSE — Espace personnel</title>
 <link rel="apple-touch-icon" sizes="180x180" href="icons/pulse-180.png">
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
   <section id="authPage" class="auth-page">
     <div class="auth-card">
 
-      <img src="icons/pulse.svg" class="auth-logo" alt="PULSE">
+      <img src="icons/pulse-512.png" class="auth-logo" alt="PULSE">
 
       <h1>PULSE</h1>
       <p class="auth-subtitle">Ton organisation, à ton rythme.</p>
@@ -63,7 +63,7 @@
   <section id="resetPage" class="auth-page" style="display: none;">
   <div class="auth-card">
 
-    <img src="icons/pulse.svg" class="auth-logo" alt="PULSE">
+    <img src="icons/pulse-512.png" class="auth-logo" alt="PULSE">
 
     <h1>PULSE</h1>
     <h2>Nouveau mot de passe</h2>
@@ -95,7 +95,9 @@
   <div class="app-shell" id="appShell" style="display: none;">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" data-page="dashboard" aria-label="PULSE accueil">
-        <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6 4.1 12 2.2-6H21"/></svg></span>
+        <span class="brand-mark">
+  <img src="icons/pulse-192.png" alt="PULSE">
+</span>
         <span><b>PULSE</b><small>PERSONAL SPACE</small></span>
       </a>
       <div class="nav-label">ESPACE PERSONNEL</div>
@@ -205,6 +207,242 @@
           <article class="stat-card"><div class="stat-top"><span>Solde du mois</span><span class="stat-icon purple">€</span></div><strong id="dashBalance">0,00 €</strong><small>Revenus moins dépenses</small></article>
           <article class="stat-card"><div class="stat-top"><span>Objectifs actifs</span><span class="stat-icon orange">◎</span></div><strong id="dashGoals">0</strong><small>À poursuivre</small></article>
         </div>
+        
+        <!-- PULSE - Météo Premium -->
+
+<article class="panel weather-panel" id="weatherPanel">
+
+  <div class="weather-header">
+
+    <div>
+      <h2>Météo du jour</h2>
+
+      <button type="button"
+        class="weather-location"
+        id="openWeatherLocation"
+        aria-haspopup="dialog">
+
+  <i data-lucide="map-pin"></i>
+
+  <span id="weatherCity">Paris</span>
+
+  <i data-lucide="chevron-down"></i>
+
+</button>
+    </div>
+
+    <button type="button"
+            id="weatherRefresh"
+            class="weather-refresh"
+            aria-label="Actualiser la météo">
+      <i data-lucide="refresh-cw"></i>
+    </button>
+
+  </div>
+
+  <div class="weather-main">
+
+    <div class="weather-temperature">
+      <strong id="weatherTemp">--°</strong>
+      <span id="weatherDescription">Chargement...</span>
+      <small id="weatherFeelsLike">Ressenti : --°</small>
+    </div>
+
+    <div class="weather-main-icon" id="weatherIcon">
+      <i data-lucide="cloud-sun"></i>
+    </div>
+
+  </div>
+
+  <div class="weather-details">
+
+    <div class="weather-detail">
+      <i data-lucide="wind"></i>
+      <strong id="weatherWind">-- km/h</strong>
+      <span>Vent</span>
+    </div>
+
+    <div class="weather-detail">
+      <i data-lucide="droplets"></i>
+      <strong id="weatherHumidity">-- %</strong>
+      <span>Humidité</span>
+    </div>
+
+    <div class="weather-detail">
+      <i data-lucide="cloud-rain"></i>
+      <strong id="weatherRain">-- %</strong>
+      <span>Pluie</span>
+    </div>
+
+  </div>
+
+  <div class="weather-forecast-heading">
+  <i data-lucide="calendar-days"></i>
+  <h3>Prévisions sur 5 jours</h3>
+</div>
+  <div class="weather-forecast" id="weatherForecast">
+  </div>
+
+  <div class="weather-footer">
+    <span id="weatherUpdated" role="status">
+      En attente de connexion
+    </span>
+
+    <a href="https://open-meteo.com/"
+       target="_blank"
+       rel="noopener noreferrer">
+      Open-Meteo
+    </a>
+  </div>
+
+</article>
+
+<!-- PULSE - Actualités Premium -->
+
+<article class="panel news-panel" id="newsPanel">
+
+  <div class="news-header">
+
+    <div class="news-heading">
+
+      <div class="news-heading-icon">
+        <i data-lucide="newspaper"></i>
+      </div>
+
+      <div>
+        <h2>Actualités du jour</h2>
+        <p class="muted">
+          Reste informé sur ce qui se passe dans le monde.
+        </p>
+      </div>
+
+    </div>
+
+    <button type="button"
+            id="newsRefresh"
+            class="news-refresh"
+            aria-label="Actualiser les actualités">
+
+      <i data-lucide="refresh-cw"></i>
+
+    </button>
+
+  </div>
+
+  <nav class="news-categories"
+       aria-label="Catégories des actualités">
+
+    <button type="button"
+            class="news-category active"
+            data-news-category="general"
+            aria-pressed="true">
+      <i data-lucide="flame"></i>
+      À la une
+    </button>
+
+    <button type="button"
+            class="news-category"
+            data-news-category="france"
+            aria-pressed="false">
+      <i data-lucide="landmark"></i>
+      France
+    </button>
+
+    <button type="button"
+            class="news-category"
+            data-news-category="world"
+            aria-pressed="false">
+      <i data-lucide="globe"></i>
+      Monde
+    </button>
+
+    <button type="button"
+            class="news-category"
+            data-news-category="sports"
+            aria-pressed="false">
+      <i data-lucide="trophy"></i>
+      Sport
+    </button>
+
+    <button type="button"
+            class="news-category"
+            data-news-category="technology"
+            aria-pressed="false">
+      <i data-lucide="cpu"></i>
+      Technologie
+    </button>
+
+    <button type="button"
+            class="news-category"
+            data-news-category="business"
+            aria-pressed="false">
+      <i data-lucide="trending-up"></i>
+      Économie
+    </button>
+
+  </nav>
+
+  <div class="news-grid" id="newsList">
+
+    <div class="news-empty">
+      <i data-lucide="newspaper"></i>
+      <p>En attente des actualités...</p>
+    </div>
+
+  </div>
+
+  <!-- PULSE - Navigation des actualités -->
+
+<div class="news-carousel-controls">
+
+    <button type="button"
+            id="newsPrev"
+            class="news-arrow"
+            aria-label="Actualités précédentes"
+            aria-controls="newsList"
+            disabled>
+
+        <i data-lucide="chevron-left"></i>
+
+    </button>
+
+    <div class="news-carousel-center">
+
+        <div id="newsDots" class="news-dots"></div>
+
+        <span id="newsPosition" class="news-position">
+            Chargement...
+        </span>
+
+    </div>
+
+    <button type="button"
+            id="newsNext"
+            class="news-arrow"
+            aria-label="Actualités suivantes"
+            aria-controls="newsList"
+            disabled>
+
+        <i data-lucide="chevron-right"></i>
+
+    </button>
+
+</div>
+
+  <div class="news-footer">
+
+    <span id="newsStatus" role="status">
+      En attente de connexion
+    </span>
+
+    <span class="news-footer-brand">
+      PULSE Actualités
+    </span>
+
+  </div>
+
+</article>
+
         <div class="dashboard-grid">
           <article class="panel"><div class="panel-heading"><div><h2>Mes tâches</h2><p class="muted">Garde le cap sur tes priorités.</p></div><button class="text-btn" data-go="tasks">Tout voir →</button></div><div id="dashTaskList" class="compact-list empty-state">Aucune tâche pour le moment.</div></article>
           <article class="panel"><div class="panel-heading"><div><h2>Raccourcis</h2><p class="muted">Accède rapidement à tes outils.</p></div></div><div class="quick-grid"><button class="quick-action" data-go="time"><span class="quick-icon">◷</span><b>Suivre mon temps</b><small>Démarrer un compteur</small></button><button class="quick-action" data-go="schedule"><span class="quick-icon">▦</span><b>Mon planning</b><small>Voir mes événements</small></button><button class="quick-action" data-go="finance"><span class="quick-icon">€</span><b>Mes finances</b><small>Ajouter une opération</small></button><button class="quick-action" data-go="notes"><span class="quick-icon">▤</span><b>Prendre une note</b><small>Noter une idée</small></button></div></article>
@@ -226,6 +464,63 @@
 
       <section class="page" id="page-schedule">
         <div class="page-heading"><div><p class="eyebrow">ORGANISATION</p><h1>Emploi du temps</h1><p class="muted">Toute ta semaine, jour par jour et heure par heure.</p></div></div>
+        
+<article class="panel" id="schoolSyncPanel">
+
+  <div class="panel-heading">
+    <div>
+      <h2>ÉcoleDirecte</h2>
+      <p class="muted">
+        Connecte ton emploi du temps scolaire à PULSE.
+      </p>
+    </div>
+    <i data-lucide="graduation-cap"></i>
+  </div>
+
+  <div id="schoolConnectionStatus" class="school-connection-status">
+    Vérification de la connexion...
+  </div>
+
+  <form id="schoolConnectForm" class="school-connect-form">
+
+    <label for="schoolIcalUrl">
+      Lien de ton calendrier ÉcoleDirecte
+    </label>
+
+    <input
+      type="password"
+      id="schoolIcalUrl"
+      placeholder="Colle ton lien iCal ici"
+      autocomplete="off"
+      spellcheck="false"
+      required>
+
+    <button type="submit" class="primary-btn"
+            id="schoolConnectBtn">
+      <i data-lucide="link"></i>
+      Connecter ÉcoleDirecte
+    </button>
+
+  </form>
+
+  <button type="button" class="primary-btn"
+          id="schoolSyncBtn">
+    <i data-lucide="refresh-cw"></i>
+    Synchroniser mon emploi du temps
+  </button>
+
+  <button type="button" class="secondary-btn"
+          id="schoolDisconnectBtn" hidden>
+    <i data-lucide="unlink"></i>
+    Déconnecter ÉcoleDirecte
+  </button>
+
+  <p class="muted" id="schoolSyncStatus" role="status">
+    Aucune synchronisation effectuée.
+  </p>
+
+</article>
+
         <article class="panel">
           <div class="schedule-toolbar"><button class="secondary-btn" id="weekPrev" type="button">← Semaine précédente</button><b id="weekLabel" class="week-label"></b><button class="secondary-btn" id="weekNext" type="button">Semaine suivante →</button><button class="text-btn" id="weekToday" type="button">Aujourd'hui</button></div>
           <!-- PULSE V1.1 - Planning mobile -->
@@ -293,12 +588,663 @@
         <article class="panel"><div class="panel-heading"><h2>Ma liste</h2><span class="muted" id="taskCount">0 tâche</span></div><div id="taskList" class="data-list empty-state">Tu n'as pas encore de tâche.</div></article>
       </section>
 
-      <section class="page" id="page-finance">
-        <div class="page-heading"><div><p class="eyebrow">GESTION PERSONNELLE</p><h1>Finances</h1><p class="muted">Suis tes revenus et tes dépenses.</p></div></div>
-        <div class="stats-grid finance-stats"><article class="stat-card"><small>Revenus</small><strong class="positive" id="incomeTotal">0,00 €</strong></article><article class="stat-card"><small>Dépenses</small><strong id="expenseTotal">0,00 €</strong></article><article class="stat-card"><small>Solde</small><strong id="balanceTotal">0,00 €</strong></article></div>
-        <article class="panel"><form id="financeForm" class="inline-form"><label>Description<input id="financeTitle" required placeholder="Ex. Vente, achat…"></label><label>Montant (€)<input id="financeAmount" type="number" min="0.01" step="0.01" required placeholder="0,00"></label><label>Type<select id="financeType"><option value="income">Revenu</option><option value="expense">Dépense</option></select></label><button class="primary-btn">Ajouter</button></form></article>
-        <article class="panel"><div class="panel-heading"><h2>Opérations</h2></div><div id="financeList" class="data-list empty-state">Aucune opération enregistrée.</div></article>
-      </section>
+      
+<!-- PULSE V1.3 - Finances Premium -->
+
+<section class="page" id="page-finance">
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">GESTION FINANCIÈRE</p>
+      <h1>Mes finances</h1>
+      <p class="muted">
+        Gère ton argent et maîtrise tes dépenses.
+      </p>
+    </div>
+  </div>
+
+<!-- PULSE - Navigation Finances Premium -->
+
+<nav class="finance-navigation" id="financeNavigation"
+     aria-label="Rubriques financières">
+
+  <button type="button" class="finance-tab active"
+          data-finance-tab="overview" aria-pressed="true">
+    <i data-lucide="layout-dashboard"></i>
+    <span>Aperçu</span>
+  </button>
+
+  <button type="button" class="finance-tab"
+          data-finance-tab="transactions" aria-pressed="false">
+    <i data-lucide="arrow-left-right"></i>
+    <span>Opérations</span>
+  </button>
+
+  <button type="button" class="finance-tab"
+          data-finance-tab="budgets" aria-pressed="false">
+    <i data-lucide="chart-pie"></i>
+    <span>Budgets</span>
+  </button>
+
+  <button type="button" class="finance-tab"
+          data-finance-tab="savings" aria-pressed="false">
+    <i data-lucide="piggy-bank"></i>
+    <span>Épargne</span>
+  </button>
+
+  <button type="button" class="finance-tab"
+          data-finance-tab="subscriptions" aria-pressed="false">
+    <i data-lucide="repeat"></i>
+    <span>Abonnements</span>
+  </button>
+
+</nav>
+
+  <!-- Solde principal -->
+
+  <div class="finance-hero">
+
+    <div class="finance-hero-top">
+      <span>SOLDE TOTAL</span>
+      <i data-lucide="wallet"></i>
+    </div>
+
+    <strong id="balanceTotal">0,00 €</strong>
+
+    <p>Ton argent disponible</p>
+
+    <div class="finance-hero-stats">
+
+      <div class="finance-income">
+        <i data-lucide="arrow-down-left"></i>
+        <span>Revenus</span>
+        <strong id="incomeTotal">0,00 €</strong>
+      </div>
+
+      <div class="finance-expense">
+        <i data-lucide="arrow-up-right"></i>
+        <span>Dépenses</span>
+        <strong id="expenseTotal">0,00 €</strong>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Sélection du mois -->
+
+  <article class="panel finance-period">
+
+    <button type="button" class="secondary-btn"
+            id="financePrev" aria-label="Mois précédent">
+      <i data-lucide="chevron-left"></i>
+    </button>
+
+    <strong id="financeMonth">Mois actuel</strong>
+
+    <button type="button" class="secondary-btn"
+            id="financeNext" aria-label="Mois suivant">
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+  </article>
+
+
+
+  <!-- PULSE - Situation financière -->
+
+<div class="finance-shortcuts" id="financeShortcuts">
+
+  <h2>Ma situation financière</h2>
+
+  <div class="finance-shortcuts-grid">
+
+    <article class="finance-shortcut">
+      <span class="finance-shortcut-icon purple">
+        <i data-lucide="chart-pie"></i>
+      </span>
+
+      <small>Budgets utilisés</small>
+      <strong id="overviewBudget">0 %</strong>
+
+      <div class="overview-progress">
+        <div id="overviewBudgetBar"></div>
+      </div>
+
+      <small id="overviewBudgetInfo">
+        Aucun budget
+      </small>
+    </article>
+
+    <article class="finance-shortcut">
+      <span class="finance-shortcut-icon green">
+        <i data-lucide="piggy-bank"></i>
+      </span>
+
+      <small>Total épargné</small>
+      <strong id="overviewSavings">0,00 €</strong>
+      <small id="overviewSavingsInfo">
+        Aucun objectif
+      </small>
+    </article>
+
+    <article class="finance-shortcut">
+      <span class="finance-shortcut-icon orange">
+        <i data-lucide="repeat"></i>
+      </span>
+
+      <small>Abonnements</small>
+      <strong id="overviewSubscriptions">0,00 €</strong>
+      <small>Coût mensuel estimé</small>
+    </article>
+
+    <article class="finance-shortcut">
+      <span class="finance-shortcut-icon blue">
+        <i data-lucide="calendar-clock"></i>
+      </span>
+
+      <small>Prochaine échéance</small>
+      <strong id="overviewNextPayment">—</strong>
+      <small id="overviewNextPaymentInfo">
+        Aucun abonnement actif
+      </small>
+    </article>
+
+  </div>
+
+  <article class="panel overview-recent">
+
+    <div class="panel-heading">
+      <h2>Dernières opérations</h2>
+
+      <button type="button" class="text-btn"
+              data-finance-shortcut="transactions">
+        Tout voir →
+      </button>
+    </div>
+
+    <div id="overviewRecentList"
+         class="data-list empty-state">
+      Aucune opération enregistrée.
+    </div>
+
+  </article>
+
+</div>
+
+<!-- Graphiques financiers -->
+
+<div class="finance-charts">
+
+  <article class="panel finance-chart-card">
+
+    <div class="panel-heading">
+      <div>
+        <h2>Évolution du solde</h2>
+        <p class="muted">Suis ton argent dans le temps.</p>
+      </div>
+      <i data-lucide="trending-up"></i>
+    </div>
+
+    <div class="finance-chart-container">
+      <canvas id="balanceChart"></canvas>
+    </div>
+
+  </article>
+
+  <article class="panel finance-chart-card">
+
+    <div class="panel-heading">
+      <div>
+        <h2>Mes dépenses</h2>
+        <p class="muted">Répartition par catégorie.</p>
+      </div>
+      <i data-lucide="chart-pie"></i>
+    </div>
+
+    <div class="finance-chart-container">
+      <canvas id="expenseChart"></canvas>
+    </div>
+
+  </article>
+
+</div>
+
+  <!-- Budgets mensuels -->
+
+  <article class="panel">
+
+    <div class="panel-heading">
+      <div>
+        <h2>Mes budgets</h2>
+        <p class="muted">
+          Fixe tes limites de dépenses mensuelles.
+        </p>
+      </div>
+      <i data-lucide="chart-no-axes-column"></i>
+    </div>
+
+    <button type="button" class="primary-btn pulse-create-btn"
+        id="openBudgetForm">
+  <i data-lucide="plus"></i>
+  Créer un budget
+</button>
+
+<dialog id="budgetCreateDialog"
+        class="pulse-form-dialog"
+        aria-labelledby="budgetCreateTitle">
+
+  <div class="pulse-form-handle"></div>
+
+  <div class="pulse-form-header">
+    <div>
+      <h2 id="budgetCreateTitle">Nouveau budget</h2>
+      <p class="muted">Fixe ta limite de dépenses mensuelles.</p>
+    </div>
+
+    <button type="button"
+            class="pulse-form-close"
+            id="closeBudgetForm"
+            aria-label="Fermer"
+            autofocus>
+      <i data-lucide="x"></i>
+    </button>
+  </div>
+
+  <form id="budgetForm" class="inline-form">
+
+      <label class="grow">
+        Catégorie
+        <select id="budgetCategory">
+          <option value="Shopping">Shopping</option>
+          <option value="Alimentation">Alimentation</option>
+          <option value="Transport">Transport</option>
+          <option value="Loisirs">Loisirs</option>
+          <option value="Abonnements">Abonnements</option>
+          <option value="Santé">Santé</option>
+          <option value="Autres">Autres</option>
+        </select>
+      </label>
+
+      <label>
+        Budget mensuel (€)
+        <input id="budgetAmount" type="number"
+               min="0.01" step="0.01"
+               placeholder="100" required>
+      </label>
+
+      <button class="primary-btn" type="submit" disabled>
+        ＋ Créer un budget
+      </button>
+
+    </form>
+
+    </dialog>
+
+    <div id="budgetList" class="finance-budget-list">
+      <p class="muted">Aucun budget configuré.</p>
+    </div>
+
+  </article>
+
+
+<!-- PULSE V1.3 - Objectifs d'épargne -->
+
+<article class="panel savings-panel">
+
+  <div class="panel-heading">
+    <div>
+      <h2>Mes objectifs d'épargne</h2>
+      <p class="muted">
+        Économise pour réaliser tes projets.
+      </p>
+    </div>
+
+    <i data-lucide="piggy-bank"></i>
+  </div>
+
+  <div class="savings-summary">
+
+    <span>TOTAL ÉPARGNÉ</span>
+
+    <strong id="savingsTotal">0,00 €</strong>
+
+    <p id="savingsCount">0 objectif en cours</p>
+
+  </div>
+
+  <button type="button" class="primary-btn pulse-create-btn"
+        id="openSavingsForm">
+  <i data-lucide="plus"></i>
+  Nouvel objectif d'épargne
+</button>
+
+<dialog id="savingsCreateDialog"
+        class="pulse-form-dialog"
+        aria-labelledby="savingsCreateTitle">
+
+  <div class="pulse-form-handle"></div>
+
+  <div class="pulse-form-header">
+    <div>
+      <h2 id="savingsCreateTitle">Nouvel objectif</h2>
+      <p class="muted">Économise pour réaliser tes projets.</p>
+    </div>
+
+    <button type="button"
+            class="pulse-form-close"
+            id="closeSavingsForm"
+            aria-label="Fermer"
+            autofocus>
+      <i data-lucide="x"></i>
+    </button>
+  </div>
+
+  <form id="savingsForm" class="inline-form">
+
+    <label class="grow">
+      Nom de l'objectif
+
+      <input
+        id="savingsTitle"
+        placeholder="Ex. Nouveau PC, permis..."
+        maxlength="80"
+        required>
+    </label>
+
+    <label>
+      Montant à atteindre (€)
+
+      <input
+        id="savingsTarget"
+        type="number"
+        min="0.01"
+        step="0.01"
+        placeholder="1000"
+        required>
+    </label>
+
+    <button
+      class="primary-btn"
+      type="submit"
+      disabled>
+      ＋ Créer un objectif
+    </button>
+
+  </form>
+
+  </dialog>
+
+  <div id="savingsList" class="savings-list">
+
+    <p class="muted">
+      Aucun objectif d'épargne pour le moment.
+    </p>
+
+  </div>
+
+</article>
+
+
+<!-- PULSE V1.3 - Abonnements récurrents -->
+
+<article class="panel subscriptions-panel">
+
+  <div class="panel-heading">
+    <div>
+      <h2>Mes abonnements</h2>
+      <p class="muted">
+        Gère tes dépenses récurrentes.
+      </p>
+    </div>
+
+    <i data-lucide="repeat"></i>
+  </div>
+
+  <div class="subscriptions-summary">
+
+    <span>COÛT TOTAL MENSUEL ESTIMÉ</span>
+
+    <strong id="subscriptionsMonthly">0,00 €</strong>
+
+    <div class="subscriptions-summary-stats">
+
+      <div>
+        <span>Coût annuel estimé</span>
+        <strong id="subscriptionsYearly">0,00 €</strong>
+      </div>
+
+      <div>
+        <span>Abonnements actifs</span>
+        <strong id="subscriptionsCount">0</strong>
+      </div>
+
+    </div>
+
+  </div>
+
+  <button type="button" class="primary-btn pulse-create-btn"
+        id="openSubscriptionForm">
+  <i data-lucide="plus"></i>
+  Nouvel abonnement
+</button>
+
+<dialog id="subscriptionCreateDialog"
+        class="pulse-form-dialog"
+        aria-labelledby="subscriptionCreateTitle">
+
+  <div class="pulse-form-handle"></div>
+
+  <div class="pulse-form-header">
+    <div>
+      <h2 id="subscriptionCreateTitle">Nouvel abonnement</h2>
+      <p class="muted">Enregistre une dépense récurrente.</p>
+    </div>
+
+    <button type="button"
+            class="pulse-form-close"
+            id="closeSubscriptionForm"
+            aria-label="Fermer"
+            autofocus>
+      <i data-lucide="x"></i>
+    </button>
+  </div>
+
+  <form id="subscriptionForm" class="inline-form">
+
+    <div class="subscription-search">
+
+  <label for="subscriptionTitle">
+    Nom de l'abonnement
+  </label>
+
+  <input
+    id="subscriptionTitle"
+    placeholder="Rechercher un abonnement..."
+    maxlength="80"
+    autocomplete="off"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded="false"
+    aria-controls="subscriptionSuggestions"
+    required>
+
+  <div
+    id="subscriptionSuggestions"
+    class="subscription-suggestions"
+    role="listbox"
+    aria-label="Abonnements suggérés"
+    hidden>
+  </div>
+
+</div>
+
+    <label>
+      Montant (€)
+
+      <input
+        id="subscriptionAmount"
+        type="number"
+        min="0.01"
+        step="0.01"
+        placeholder="9,99"
+        required>
+    </label>
+
+    <label>
+      Fréquence
+
+      <select id="subscriptionFrequency">
+        <option value="monthly">Mensuel</option>
+        <option value="yearly">Annuel</option>
+      </select>
+    </label>
+
+    <label>
+      Prochain paiement
+
+      <input
+        id="subscriptionDate"
+        type="date"
+        required>
+    </label>
+
+    <button
+      class="primary-btn"
+      type="submit"
+      disabled>
+      ＋ Ajouter
+    </button>
+
+  </form>
+
+  </dialog>
+
+  <div id="subscriptionsList" class="subscriptions-list">
+
+    <p class="muted">
+      Aucun abonnement enregistré.
+    </p>
+
+  </div>
+
+  
+
+</article>
+
+
+  <!-- Ajouter une transaction -->
+
+  <article class="panel">
+
+  <button type="button" class="primary-btn pulse-create-btn"
+          id="openFinanceForm">
+    <i data-lucide="plus"></i>
+    Nouvelle opération
+  </button>
+
+  <dialog id="financeCreateDialog"
+          class="pulse-form-dialog"
+          aria-labelledby="financeCreateTitle">
+
+    <div class="pulse-form-handle"></div>
+
+    <div class="pulse-form-header">
+      <div>
+        <h2 id="financeCreateTitle">Nouvelle opération</h2>
+        <p class="muted">Enregistre un revenu ou une dépense.</p>
+      </div>
+
+      <button type="button"
+              class="pulse-form-close"
+              id="closeFinanceForm"
+              aria-label="Fermer"
+              autofocus>
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <form id="financeForm" class="inline-form">
+
+      <label>
+        Description
+        <input id="financeTitle" required
+               placeholder="Ex. Vente Vinted, achat...">
+      </label>
+
+      <label>
+        Montant (€)
+        <input id="financeAmount" type="number"
+               min="0.01" step="0.01"
+               required placeholder="0,00">
+      </label>
+
+      <label>
+        Type
+        <select id="financeType">
+          <option value="income">Revenu</option>
+          <option value="expense">Dépense</option>
+        </select>
+      </label>
+
+      <label>
+        Catégorie
+        <select id="financeCategory">
+          <option value="Autres">Autres</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Alimentation">Alimentation</option>
+          <option value="Transport">Transport</option>
+          <option value="Loisirs">Loisirs</option>
+          <option value="Abonnements">Abonnements</option>
+          <option value="Santé">Santé</option>
+          <option value="Salaire">Salaire</option>
+          <option value="Ventes">Ventes</option>
+          <option value="Cadeaux">Cadeaux</option>
+        </select>
+      </label>
+
+      <button class="primary-btn" type="submit">
+        ＋ Ajouter l'opération
+      </button>
+
+    </form>
+
+  </dialog>
+
+</article>
+
+  <!-- Historique des transactions -->
+
+  <article class="panel">
+
+    <div class="panel-heading">
+      <div>
+        <h2>Mes transactions</h2>
+        <p class="muted">Historique de tes opérations.</p>
+      </div>
+    </div>
+
+    <div class="finance-filters">
+
+      <input id="financeSearch" type="search"
+             placeholder="Rechercher une opération...">
+
+      <select id="financeFilter" aria-label="Filtrer les opérations">
+        <option value="all">Toutes les opérations</option>
+        <option value="income">Revenus</option>
+        <option value="expense">Dépenses</option>
+      </select>
+
+    </div>
+
+    <div id="financeList" class="data-list empty-state">
+      Aucune opération enregistrée.
+    </div>
+
+  </article>
+
+</section>
+
 
       <section class="page" id="page-goals">
         <div class="page-heading"><div><p class="eyebrow">PROGRESSION</p><h1>Mes objectifs</h1><p class="muted">Avance à ton rythme, étape par étape.</p></div></div>
@@ -320,94 +1266,430 @@
 
       <section class="page" id="page-settings">
         <div class="page-heading"><div><p class="eyebrow">PERSONNALISATION</p><h1>Paramètres</h1><p class="muted">Configure ton espace PULSE.</p></div></div>
-        <article class="panel settings-panel">
+        <div class="settings-layout">
 
-  <!-- PULSE - Profil personnel -->
+  <nav class="settings-navigation" aria-label="Paramètres">
 
-  <div class="profile-header">
+    <p class="settings-nav-label">MON ESPACE</p>
 
-    <div class="profile-large-avatar">
-      <span id="profileLargeInitial">B</span>
-      <img id="profileLargeImage" alt="Photo de profil" hidden>
+    <button type="button" class="settings-tab active"
+            data-settings-tab="profile">
+      <i data-lucide="user-round"></i>
+      <span>Mon profil</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+    <button type="button" class="settings-tab"
+            data-settings-tab="notifications">
+      <i data-lucide="bell"></i>
+      <span>Notifications</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+    <button type="button" class="settings-tab"
+            data-settings-tab="appearance">
+      <i data-lucide="palette"></i>
+      <span>Apparence</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+    <p class="settings-nav-label">APPLICATION</p>
+
+    <button type="button" class="settings-tab"
+            data-settings-tab="storage">
+      <i data-lucide="cloud"></i>
+      <span>Données et stockage</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+    <button type="button" class="settings-tab"
+            data-settings-tab="account">
+      <i data-lucide="shield-check"></i>
+      <span>Mon compte</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+    <button type="button" class="settings-tab"
+            data-settings-tab="about">
+      <i data-lucide="info"></i>
+      <span>À propos de PULSE</span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+  </nav>
+
+  <article class="panel settings-panel">
+
+  <!-- MON PROFIL -->
+
+  <div class="settings-section" data-settings-section="profile">
+
+    <div class="settings-section-heading">
+      <h2>Mon profil</h2>
+      <p class="muted">Gère tes informations personnelles.</p>
     </div>
 
-    <h2 id="profileFullName">Mon profil</h2>
+    <div class="profile-header">
 
-    <p class="muted">Membre PULSE</p>
+      <div class="profile-large-avatar">
+        <span id="profileLargeInitial">B</span>
+        <img id="profileLargeImage" alt="Photo de profil" hidden>
+      </div>
+
+      <h2 id="profileFullName">Mon profil</h2>
+      <p class="muted">Membre PULSE</p>
+
+      <button type="button" class="secondary-btn"
+              id="changeProfilePhoto">
+        <i data-lucide="camera"></i>
+        Modifier ma photo
+      </button>
+
+    </div>
+
+    <div class="profile-fields">
+
+      <label>Prénom
+        <input id="settingsName" placeholder="Ton prénom">
+      </label>
+
+      <label>Nom de famille
+        <input id="settingsLastName" placeholder="Ton nom">
+      </label>
+
+      <label>Adresse e-mail
+        <input id="settingsEmail" type="email" readonly>
+      </label>
+
+    </div>
+
+    <button type="button" class="primary-btn" id="saveSettings">
+      Enregistrer mon profil
+    </button>
 
     <button type="button" class="secondary-btn"
-            id="changeProfilePhoto">
-      <i data-lucide="camera"></i>
-      Modifier ma photo
+            id="removeProfilePhoto">
+      Supprimer ma photo de profil
     </button>
 
   </div>
 
-  <div class="profile-fields">
 
-    <label>Prénom
-      <input id="settingsName" placeholder="Ton prénom">
-    </label>
+  <!-- NOTIFICATIONS -->
 
-    <label>Nom de famille
-      <input id="settingsLastName" placeholder="Ton nom">
-    </label>
+<div class="settings-section"
+     data-settings-section="notifications" hidden>
 
-    <label>Adresse e-mail
-      <input id="settingsEmail" type="email" readonly>
-    </label>
+  <div class="settings-section-heading">
+    <h2>Notifications</h2>
+    <p class="muted">Gère tes alertes et tes rappels.</p>
+  </div>
+
+  <div class="push-settings settings-push-premium">
+
+    <div class="settings-push-header">
+
+      <div class="settings-push-icon">
+        <i data-lucide="bell-ring"></i>
+      </div>
+
+      <div>
+        <h3>Notifications Push</h3>
+        <p class="muted">
+          Reçois tes rappels même lorsque PULSE est fermé.
+        </p>
+      </div>
+
+    </div>
+
+    <div class="settings-push-details">
+
+      <div class="push-status-row">
+        <span>Statut de l'appareil</span>
+        <span id="pushStatus">Non configurées</span>
+      </div>
+
+      <div class="push-status-row">
+        <span>Appareil</span>
+        <strong>Cet appareil</strong>
+      </div>
+
+    </div>
+
+    <button type="button" class="primary-btn"
+            id="enablePush" disabled>
+      <i data-lucide="bell"></i>
+      Activer les notifications
+    </button>
+
+    <button type="button" class="secondary-btn"
+            id="disablePush" hidden>
+      <i data-lucide="bell-off"></i>
+      Désactiver les notifications
+    </button>
+
+    <p id="pushMessage" class="muted" role="status"></p>
 
   </div>
 
-  <button type="button" class="primary-btn" id="saveSettings">
-    Enregistrer mon profil
-  </button>
-  <!-- PULSE V1.2 - Notifications Push -->
+  <div class="settings-push-info">
 
-<div class="push-settings">
+    <i data-lucide="shield-check"></i>
 
-  <div class="push-settings-header">
-    <i data-lucide="bell-ring"></i>
-    <h2>Notifications Push</h2>
+    <p>
+      Tu gardes le contrôle de tes notifications
+      sur chaque appareil.
+    </p>
+
   </div>
-
-  <p class="muted">
-    Reçois tes rappels même lorsque PULSE est fermé.
-  </p>
-
-  <div class="push-status-row">
-    <span>Statut des notifications</span>
-    <span id="pushStatus">Non configurées</span>
-  </div>
-
-  <button type="button" class="primary-btn"
-          id="enablePush" disabled>
-    <i data-lucide="bell"></i>
-    Activer les notifications
-  </button>
-
-  <button type="button" class="secondary-btn"
-          id="disablePush" hidden>
-    Désactiver les notifications
-  </button>
-
-  <p id="pushMessage" class="muted" role="status"></p>
 
 </div>
 
-  <div class="notice">
-  <b>Stockage cloud</b>
-  <p>Tes données sont enregistrées en ligne sur ton compte PULSE. Tu peux retrouver tes informations en te connectant depuis un autre appareil. Une connexion Internet est nécessaire pour sauvegarder tes modifications.</p>
-</div>
-<button type="button" class="secondary-btn" id="removeProfilePhoto">
-  Supprimer ma photo de profil
-</button>
-<button class="danger-btn" id="exportData">Exporter mes données (JSON)</button><button class="danger-btn outline" id="clearData">Effacer toutes mes données</button>
 
-<button type="button" class="danger-btn" id="logoutBtn">
-  Se déconnecter
-</button></article>
-      </section>
+  <!-- APPARENCE -->
+
+<div class="settings-section"
+     data-settings-section="appearance" hidden>
+
+  <div class="settings-section-heading">
+    <h2>Apparence</h2>
+    <p class="muted">
+      Personnalise ton expérience PULSE.
+    </p>
+  </div>
+
+  <div class="appearance-group">
+
+    <h3>Thème de l'application</h3>
+
+    <div class="appearance-themes">
+
+      <button type="button"
+              class="appearance-theme active"
+              data-pulse-theme="dark"
+              aria-pressed="true">
+
+        <div class="theme-preview theme-preview-dark">
+          <div class="theme-preview-sidebar"></div>
+          <div class="theme-preview-content">
+            <div></div>
+            <div></div>
+            <div></div>
+          </div>
+        </div>
+
+        <span>Bleu sombre</span>
+
+      </button>
+
+      <button type="button"
+              class="appearance-theme"
+              data-pulse-theme="oled"
+              aria-pressed="false">
+
+        <div class="theme-preview theme-preview-oled">
+          <div class="theme-preview-sidebar"></div>
+          <div class="theme-preview-content">
+            <div></div>
+            <div></div>
+            <div></div>
+          </div>
+        </div>
+
+        <span>Noir OLED</span>
+
+      </button>
+
+    </div>
+
+  </div>
+
+  <div class="appearance-group">
+
+    <h3>Couleur principale</h3>
+
+    <p class="muted">
+      Choisis la couleur de ton interface.
+    </p>
+
+    <div class="appearance-colors">
+
+      <button type="button"
+              data-pulse-color="blue"
+              style="--swatch:#3b82f6"
+              aria-label="Bleu"
+              aria-pressed="true"
+              class="active"></button>
+
+      <button type="button"
+              data-pulse-color="purple"
+              style="--swatch:#8b5cf6"
+              aria-label="Violet"
+              aria-pressed="false"></button>
+
+      <button type="button"
+              data-pulse-color="green"
+              style="--swatch:#10b981"
+              aria-label="Vert"
+              aria-pressed="false"></button>
+
+      <button type="button"
+              data-pulse-color="red"
+              style="--swatch:#f43f5e"
+              aria-label="Rouge"
+              aria-pressed="false"></button>
+
+      <button type="button"
+              data-pulse-color="orange"
+              style="--swatch:#f59e0b"
+              aria-label="Orange"
+              aria-pressed="false"></button>
+
+      <button type="button"
+              data-pulse-color="cyan"
+              style="--swatch:#06b6d4"
+              aria-label="Cyan"
+              aria-pressed="false"></button>
+
+    </div>
+
+  </div>
+
+  <div class="appearance-group">
+
+    <div class="appearance-setting-row">
+
+      <div>
+        <h3>Animations de l'interface</h3>
+        <p class="muted">
+          Active les transitions fluides.
+        </p>
+      </div>
+
+      <label class="appearance-switch">
+        <input type="checkbox"
+               id="appearanceAnimations"
+               aria-label="Animations de l'interface"
+               checked>
+        <span></span>
+      </label>
+
+    </div>
+
+  </div>
+
+  <button type="button"
+          class="secondary-btn"
+          id="resetAppearance">
+
+    <i data-lucide="rotate-ccw"></i>
+    Rétablir l'apparence par défaut
+
+  </button>
+
+</div>
+
+
+  <!-- DONNÉES ET STOCKAGE -->
+
+  <div class="settings-section"
+       data-settings-section="storage" hidden>
+
+    <div class="settings-section-heading">
+      <h2>Données et stockage</h2>
+      <p class="muted">Gère et protège tes informations.</p>
+    </div>
+
+    <div class="notice">
+      <b>Stockage cloud</b>
+      <p>
+        Tes données sont enregistrées en ligne sur ton compte PULSE.
+        Tu peux retrouver tes informations en te connectant depuis
+        un autre appareil. Une connexion Internet est nécessaire
+        pour sauvegarder tes modifications.
+      </p>
+    </div>
+
+    <button type="button" class="secondary-btn" id="exportData">
+      <i data-lucide="download"></i>
+      Exporter mes données (JSON)
+    </button>
+
+    <div class="settings-danger-zone">
+      <h3>Zone de danger</h3>
+
+      <p class="muted">
+        La suppression de tes données est irréversible.
+      </p>
+
+      <button type="button" class="danger-btn outline" id="clearData">
+        <i data-lucide="trash-2"></i>
+        Effacer toutes mes données
+      </button>
+    </div>
+
+  </div>
+
+
+  <!-- MON COMPTE -->
+
+  <div class="settings-section"
+       data-settings-section="account" hidden>
+
+    <div class="settings-section-heading">
+      <h2>Mon compte</h2>
+      <p class="muted">Gère ta session PULSE.</p>
+    </div>
+
+    <div class="settings-option-card">
+      <i data-lucide="shield-check"></i>
+
+      <div>
+        <h3>Compte personnel</h3>
+        <p class="muted">Ton espace personnel PULSE.</p>
+      </div>
+    </div>
+
+    <button type="button" class="danger-btn" id="logoutBtn">
+      <i data-lucide="log-out"></i>
+      Se déconnecter
+    </button>
+
+  </div>
+
+
+  <!-- À PROPOS -->
+
+  <div class="settings-section"
+       data-settings-section="about" hidden>
+
+    <div class="settings-section-heading">
+      <h2>À propos de PULSE</h2>
+      <p class="muted">Découvre ton application.</p>
+    </div>
+
+    <div class="settings-about">
+
+      <img src="icons/pulse-512.png" alt="PULSE">
+
+      <h2>PULSE</h2>
+
+      <p>Ton organisation, à ton rythme.</p>
+
+      <p class="muted">
+        Ton espace personnel de productivité,
+        d'organisation et de gestion financière.
+      </p>
+
+    </div>
+
+  </div>
+
+</article>
+
+</div>
+
+</section>
 
       <!-- PULSE - Navigation mobile -->
 <nav class="mobile-nav" id="mobileNav">
@@ -586,5 +1868,118 @@
     lucide.createIcons();
   }
 </script>
+
+<!-- PULSE - Fenêtre Premium -->
+
+<dialog id="pulseDialog" class="pulse-dialog">
+
+  <div class="pulse-dialog-handle"></div>
+
+  <div class="pulse-dialog-icon">
+    <i data-lucide="trash-2"></i>
+  </div>
+
+  <h2 id="pulseDialogTitle">
+    Confirmation
+  </h2>
+
+  <p id="pulseDialogMessage"></p>
+
+  <div class="pulse-dialog-actions">
+
+    <button type="button" id="pulseDialogConfirm">
+      Confirmer
+    </button>
+
+    <button type="button" id="pulseDialogCancel">
+      Annuler
+    </button>
+
+  </div>
+
+</dialog>
+
+<!-- PULSE - Sélection de la ville météo -->
+
+<dialog id="weatherLocationDialog"
+        class="pulse-form-dialog"
+        aria-labelledby="weatherLocationTitle">
+
+  <div class="weather-location-header">
+
+    <div>
+      <h2 id="weatherLocationTitle">
+        Choisir ma ville
+      </h2>
+
+      <p class="muted">
+        Personnalise ta météo quotidienne.
+      </p>
+    </div>
+
+    <button type="button"
+            class="pulse-form-close"
+            id="closeWeatherLocation"
+            aria-label="Fermer">
+
+      <i data-lucide="x"></i>
+
+    </button>
+
+  </div>
+
+  <div class="weather-current-city">
+
+    <i data-lucide="map-pin"></i>
+
+    <div>
+      <small>Ville actuelle</small>
+      <strong id="weatherSelectedCity">Paris</strong>
+    </div>
+
+    <i data-lucide="check-circle"></i>
+
+  </div>
+
+  <label for="weatherCitySearch">
+    Rechercher une ville
+  </label>
+
+  <div class="weather-search-field">
+
+    <i data-lucide="search"></i>
+
+    <input id="weatherCitySearch"
+           type="search"
+           placeholder="Ville ou code postal..."
+           autocomplete="off"
+           maxlength="100">
+
+  </div>
+
+  <div id="weatherCityResults"
+       class="weather-city-results">
+  </div>
+
+  <p id="weatherSearchStatus"
+     class="weather-search-status"
+     role="status">
+
+    Saisis au moins 2 caractères.
+
+  </p>
+
+  <button type="button"
+          id="weatherUseLocation"
+          class="weather-geolocation">
+
+    <i data-lucide="locate-fixed"></i>
+
+    Utiliser ma position actuelle
+
+  </button>
+
+</dialog>
+
 </body>
 </html>
