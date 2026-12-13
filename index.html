@@ -198,15 +198,81 @@
 
       <section class="page active" id="page-dashboard">
         <div class="welcome-row">
-          <div><p class="eyebrow">TON ESPACE PERSONNEL</p><h1>Bonjour<span id="greetingName"> !</span> <span class="wave">✦</span></h1><p class="muted">Voici un aperçu de ton activité aujourd'hui.</p></div>
+          <div><p class="eyebrow">TON ESPACE PERSONNEL</p><h1><span id="greetingText">Bonjour</span><span id="greetingName"> !</span> <span class="wave">✦</span></h1><p class="muted">Voici un aperçu de ton activité aujourd'hui.</p></div>
           <button class="primary-btn" data-go="tasks">＋ Ajouter une tâche</button>
         </div>
         <div class="stats-grid">
-          <article class="stat-card"><div class="stat-top"><span>Temps suivi aujourd'hui</span><span class="stat-icon blue">◷</span></div><strong id="dashTime">00h 00</strong><small>Temps enregistré</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Tâches terminées</span><span class="stat-icon green">✓</span></div><strong id="dashTasks">0 <i>/ 0</i></strong><small>Sur ta liste actuelle</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Solde du mois</span><span class="stat-icon purple">€</span></div><strong id="dashBalance">0,00 €</strong><small>Revenus moins dépenses</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Objectifs actifs</span><span class="stat-icon orange">◎</span></div><strong id="dashGoals">0</strong><small>À poursuivre</small></article>
+          <article class="stat-card stat-clickable" data-go="timer" role="button" tabindex="0"><div class="stat-top"><span>Temps suivi aujourd'hui</span><span class="stat-icon blue">◷</span></div><strong id="dashTime">00h 00</strong><small>Temps enregistré</small></article>
+          <article class="stat-card stat-clickable" data-go="tasks" role="button" tabindex="0"><div class="stat-top"><span>Tâches terminées</span><span class="stat-icon green">✓</span></div><strong id="dashTasks">0 <i>/ 0</i></strong><small>Sur ta liste actuelle</small></article>
+          <article class="stat-card stat-clickable" data-go="finance" role="button" tabindex="0"><div class="stat-top"><span>Solde du mois</span><span class="stat-icon purple">€</span></div><strong id="dashBalance">0,00 €</strong><small>Revenus moins dépenses</small></article>
+          <article class="stat-card stat-clickable" data-go="goals" role="button" tabindex="0"><div class="stat-top"><span>Objectifs actifs</span><span class="stat-icon orange">◎</span></div><strong id="dashGoals">0</strong><small>À poursuivre</small></article>
         </div>
+        
+        <div class="dashboard-day-grid">
+
+  <article class="panel dashboard-day-panel">
+
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">MON ORGANISATION</p>
+        <h2>Ma journée</h2>
+        <p class="muted" id="dashDayDate"></p>
+      </div>
+
+      <i data-lucide="calendar-days"></i>
+    </div>
+
+    <div class="dashboard-day-stats">
+
+  <div class="day-stat">
+    <i data-lucide="graduation-cap"></i>
+    <strong id="dashDayCourses">0</strong>
+    <small>Cours</small>
+  </div>
+
+  <div class="day-stat">
+    <i data-lucide="calendar"></i>
+    <strong id="dashDayPersonal">0</strong>
+    <small>Événements</small>
+  </div>
+
+  <div class="day-stat">
+    <i data-lucide="list-checks"></i>
+    <strong id="dashDayTasks">0</strong>
+    <small>Tâches à faire</small>
+  </div>
+
+</div>
+    
+    <div id="dashEvents" class="compact-list empty-state">
+      Aucun événement prévu aujourd'hui.
+    </div>
+
+    <div class="dashboard-next-event">
+
+  <p class="eyebrow">PROCHAIN ÉVÉNEMENT</p>
+
+  <div class="dashboard-next-content">
+    <i data-lucide="clock"></i>
+
+    <div>
+      <strong id="dashNextTitle">Aucun événement</strong>
+      <small id="dashNextTime">Rien de prévu.</small>
+    </div>
+  </div>
+
+</div>
+    
+    <button type="button"
+            class="secondary-btn dashboard-day-btn"
+            data-go="schedule">
+
+      <i data-lucide="calendar"></i>
+      Voir mon emploi du temps
+
+    </button>
+
+  </article>
         
         <!-- PULSE - Météo Premium -->
 
@@ -297,6 +363,7 @@
 
 </article>
 
+</div>
 <!-- PULSE - Actualités Premium -->
 
 <article class="panel news-panel" id="newsPanel">
@@ -459,70 +526,156 @@
     Aucun événement à venir.
   </div>
 </article>
-        <article class="panel today-panel"><div class="panel-heading"><div><h2>À venir aujourd'hui</h2><p class="muted">Ton programme de la journée.</p></div><button class="text-btn" data-go="schedule">Voir le planning →</button></div><div id="dashEvents" class="compact-list empty-state">Aucun événement prévu aujourd'hui.</div></article>
+        
       </section>
 
       <section class="page" id="page-schedule">
-        <div class="page-heading"><div><p class="eyebrow">ORGANISATION</p><h1>Emploi du temps</h1><p class="muted">Toute ta semaine, jour par jour et heure par heure.</p></div></div>
+        <div class="page-heading schedule-page-heading">
+
+  <div>
+    <p class="eyebrow">ORGANISATION</p>
+    <h1>Emploi du temps</h1>
+    <p class="muted">
+      Organise tes cours et tes événements personnels.
+    </p>
+  </div>
+
+  <button type="button"
+          class="primary-btn"
+          id="openEventModal">
+    <i data-lucide="plus"></i>
+    Nouvel événement
+  </button>
+
+</div>
         
+<!-- PULSE - ÉcoleDirecte compact -->
+
 <article class="panel" id="schoolSyncPanel">
 
-  <div class="panel-heading">
-    <div>
-      <h2>ÉcoleDirecte</h2>
-      <p class="muted">
-        Connecte ton emploi du temps scolaire à PULSE.
-      </p>
+  <div class="school-compact-bar">
+
+    <div class="school-brand-icon">
+      <i data-lucide="graduation-cap"></i>
     </div>
-    <i data-lucide="graduation-cap"></i>
+
+    <div class="school-compact-info">
+
+      <h2>ÉcoleDirecte</h2>
+
+      <div id="schoolConnectionStatus"
+           class="school-connection-status">
+        Vérification de la connexion...
+      </div>
+
+      <p class="muted" id="schoolSyncStatus" role="status">
+        Aucune synchronisation effectuée.
+      </p>
+
+    </div>
+
+    <div class="school-compact-actions">
+
+      <button type="button" class="secondary-btn"
+              id="schoolSyncBtn"
+              aria-label="Synchroniser"
+              title="Synchroniser">
+        <i data-lucide="refresh-cw"></i>
+        <span>Synchroniser</span>
+      </button>
+
+      <button type="button" class="secondary-btn"
+              id="openSchoolSettings"
+              aria-label="Paramètres ÉcoleDirecte">
+        <i data-lucide="settings"></i>
+      </button>
+
+    </div>
+
   </div>
 
-  <div id="schoolConnectionStatus" class="school-connection-status">
-    Vérification de la connexion...
-  </div>
+  <dialog id="schoolSettingsModal"
+          class="panel event-modal"
+          aria-labelledby="schoolSettingsTitle">
 
-  <form id="schoolConnectForm" class="school-connect-form">
-
-    <label for="schoolIcalUrl">
-      Lien de ton calendrier ÉcoleDirecte
-    </label>
-
-    <input
-      type="password"
-      id="schoolIcalUrl"
-      placeholder="Colle ton lien iCal ici"
-      autocomplete="off"
-      spellcheck="false"
-      required>
-
-    <button type="submit" class="primary-btn"
-            id="schoolConnectBtn">
-      <i data-lucide="link"></i>
-      Connecter ÉcoleDirecte
+    <button type="button"
+            id="closeSchoolSettings"
+            class="event-modal-close"
+            aria-label="Fermer">
+      <i data-lucide="x"></i>
     </button>
 
-  </form>
+    <p class="eyebrow">CONNEXION SCOLAIRE</p>
 
-  <button type="button" class="primary-btn"
-          id="schoolSyncBtn">
-    <i data-lucide="refresh-cw"></i>
-    Synchroniser mon emploi du temps
-  </button>
+    <h2 id="schoolSettingsTitle">ÉcoleDirecte</h2>
 
-  <button type="button" class="secondary-btn"
-          id="schoolDisconnectBtn" hidden>
-    <i data-lucide="unlink"></i>
-    Déconnecter ÉcoleDirecte
-  </button>
+    <p class="muted">
+      Gère la connexion de ton emploi du temps scolaire.
+    </p>
 
-  <p class="muted" id="schoolSyncStatus" role="status">
-    Aucune synchronisation effectuée.
-  </p>
+    <form id="schoolConnectForm"
+          class="school-connect-form">
+
+      <label for="schoolIcalUrl">
+        Lien de ton calendrier ÉcoleDirecte
+      </label>
+
+      <input type="password"
+             id="schoolIcalUrl"
+             placeholder="Colle ton lien iCal ici"
+             autocomplete="off"
+             spellcheck="false"
+             required>
+
+      <button type="submit" class="primary-btn"
+              id="schoolConnectBtn">
+        <i data-lucide="link"></i>
+        Connecter ÉcoleDirecte
+      </button>
+
+    </form>
+
+    <button type="button" class="secondary-btn"
+            id="schoolDisconnectBtn" hidden>
+      <i data-lucide="unlink"></i>
+      Déconnecter ÉcoleDirecte
+    </button>
+
+  </dialog>
 
 </article>
 
         <article class="panel">
-          <div class="schedule-toolbar"><button class="secondary-btn" id="weekPrev" type="button">← Semaine précédente</button><b id="weekLabel" class="week-label"></b><button class="secondary-btn" id="weekNext" type="button">Semaine suivante →</button><button class="text-btn" id="weekToday" type="button">Aujourd'hui</button></div>
+          <div class="schedule-toolbar">
+
+  <div class="schedule-week-navigation">
+
+    <button class="secondary-btn"
+            id="weekPrev"
+            type="button"
+            aria-label="Semaine précédente">
+      <i data-lucide="chevron-left"></i>
+    </button>
+
+    <b id="weekLabel" class="week-label"></b>
+
+    <button class="secondary-btn"
+            id="weekNext"
+            type="button"
+            aria-label="Semaine suivante">
+      <i data-lucide="chevron-right"></i>
+    </button>
+
+  </div>
+
+  <button class="secondary-btn"
+          id="weekToday"
+          type="button">
+    <i data-lucide="calendar-days"></i>
+    Aujourd'hui
+  </button>
+
+</div>
           <!-- PULSE V1.1 - Planning mobile -->
 <div class="mobile-calendar">
   <div id="mobileDays" class="mobile-days"></div>
@@ -531,8 +684,29 @@
           <div class="schedule-scroll"><table class="week-table" id="weekTable"><thead id="weekHead"></thead><tbody id="weekBody"></tbody></table></div>
           <p class="schedule-help">Clique sur « Ajouter un événement » pour remplir une case. Les événements apparaissent à leur heure de début.</p>
         </article>
-        <article class="panel"><div class="panel-heading"><div><h2 id="eventFormHeading">Ajouter un événement</h2><p class="muted">Choisis le jour et les horaires.</p></div></div>
-          <form id="eventForm" class="inline-form"><label class="grow">Nom de l'événement<input id="eventTitle" required placeholder="Ex. Cours, rendez-vous, sport"></label><label>Jour<input id="eventDate" type="date" required></label><label>Début<input id="eventTime" type="time" required value="09:00"></label><label>Fin<input id="eventEndTime" type="time" required value="10:00"></label><label>Couleur
+        <dialog class="panel event-modal" id="eventModal" aria-labelledby="eventFormHeading">
+
+  <button type="button" id="closeEventModal"
+          class="event-modal-close"
+          aria-label="Fermer">
+    <i data-lucide="x"></i>
+  </button><div class="panel-heading"><div><h2 id="eventFormHeading">Ajouter un événement</h2><p class="muted">Choisis le jour et les horaires.</p></div></div>
+          <form id="eventForm" class="inline-form"><label class="grow">Nom de l'événement<input id="eventTitle" required placeholder="Ex. Cours, rendez-vous, sport"></label><label>Jour<input id="eventDate" type="date" required hidden>
+
+<button type="button" class="pulse-picker-trigger" id="openDatePicker">
+  <span id="eventDateDisplay">Choisir une date</span>
+  <i data-lucide="calendar-days"></i>
+</button></label><label>Début<input id="eventTime" type="time" required value="09:00" hidden>
+
+<button type="button" class="pulse-picker-trigger" id="openStartTimePicker">
+  <span id="eventTimeDisplay">09:00</span>
+  <i data-lucide="clock"></i>
+</button></label><label>Fin<input id="eventEndTime" type="time" required value="10:00" hidden>
+
+<button type="button" class="pulse-picker-trigger" id="openEndTimePicker">
+  <span id="eventEndTimeDisplay">10:00</span>
+  <i data-lucide="clock"></i>
+</button></label><label>Couleur
   <select id="eventColor">
     <option value="#469bff">Bleu</option>
     <option value="#a78bfa">Violet</option>
@@ -572,17 +746,611 @@
 </button>
 
 </form>
-        </article>
-        <article class="panel"><div class="panel-heading"><h2>Mes événements</h2><span class="muted" id="eventCount">0 événement</span></div><div id="eventList" class="data-list empty-state">Aucun événement ajouté.</div></article>
+
+<div id="pulseDatePicker" class="pulse-date-picker" hidden>
+
+  <div class="picker-heading">
+    <h3>Choisir une date</h3>
+
+    <button type="button" id="closeDatePicker"
+            aria-label="Fermer">
+      ✕
+    </button>
+  </div>
+
+  <div class="picker-navigation">
+
+    <button type="button" id="pickerPrev"
+            aria-label="Mois précédent">‹</button>
+
+    <strong id="pickerMonthLabel"></strong>
+
+    <button type="button" id="pickerNext"
+            aria-label="Mois suivant">›</button>
+
+  </div>
+
+  <div class="picker-weekdays">
+    <span>Lun</span>
+    <span>Mar</span>
+    <span>Mer</span>
+    <span>Jeu</span>
+    <span>Ven</span>
+    <span>Sam</span>
+    <span>Dim</span>
+  </div>
+
+  <div id="pickerDays" class="picker-days"></div>
+
+  <button type="button" id="pickerToday">
+    Aujourd'hui
+  </button>
+
+</div>
+
+<div id="pulseTimePicker" class="pulse-date-picker" hidden>
+
+  <div class="picker-heading">
+    <h3 id="timePickerHeading">Choisir une heure</h3>
+
+    <button type="button" id="closeTimePicker"
+            aria-label="Fermer">✕</button>
+  </div>
+
+  <div class="time-picker-grid">
+
+    <div class="time-picker-column">
+      <span>Heures</span>
+
+      <button type="button" id="hourUp">▲</button>
+
+      <strong id="pickerHour">09</strong>
+
+      <button type="button" id="hourDown">▼</button>
+    </div>
+
+    <strong class="time-picker-separator">:</strong>
+
+    <div class="time-picker-column">
+      <span>Minutes</span>
+
+      <button type="button" id="minuteUp">▲</button>
+
+      <strong id="pickerMinute">00</strong>
+
+      <button type="button" id="minuteDown">▼</button>
+    </div>
+
+  </div>
+
+  <p class="muted">Minutes rapides</p>
+
+  <div class="time-picker-quick">
+    <button type="button" data-minute="0">00</button>
+    <button type="button" data-minute="15">15</button>
+    <button type="button" data-minute="30">30</button>
+    <button type="button" data-minute="45">45</button>
+  </div>
+
+  <button type="button" class="primary-btn"
+          id="confirmTimePicker">
+    Valider
+  </button>
+
+</div>
+
+</dialog>
+
+<!-- PULSE - Détails d'un événement -->
+
+<dialog id="eventDetailsModal"
+        class="panel event-modal"
+        aria-labelledby="eventDetailsTitle">
+
+  <button type="button"
+          id="closeEventDetails"
+          class="event-modal-close"
+          aria-label="Fermer">
+    <i data-lucide="x"></i>
+  </button>
+
+  <p class="eyebrow">ÉVÉNEMENT PERSONNEL</p>
+
+  <h2 id="eventDetailsTitle">Événement</h2>
+
+  <div class="event-details-info">
+
+    <div class="event-detail-row">
+      <i data-lucide="calendar-days"></i>
+      <span id="eventDetailsDate"></span>
+    </div>
+
+    <div class="event-detail-row">
+  <i data-lucide="clock"></i>
+  <span id="eventDetailsTime"></span>
+</div>
+
+<div class="event-detail-row">
+  <i data-lucide="timer"></i>
+  <span id="eventDetailsDuration"></span>
+</div>
+
+    <div class="event-detail-row">
+      <i data-lucide="bell"></i>
+      <span id="eventDetailsReminder"></span>
+    </div>
+
+  </div>
+
+  <div class="event-details-actions">
+
+    <button type="button"
+            class="primary-btn"
+            id="editSelectedEvent">
+      <i data-lucide="pencil"></i>
+      Modifier l'événement
+    </button>
+
+    <button type="button"
+            class="event-delete-btn"
+            id="deleteSelectedEvent">
+      <i data-lucide="trash-2"></i>
+      Supprimer l'événement
+    </button>
+
+  </div>
+
+</dialog>
+
+<!-- PULSE - Détails des cours ÉcoleDirecte -->
+
+<dialog id="schoolDetailsModal"
+        class="panel event-modal"
+        aria-labelledby="schoolDetailsTitle">
+
+  <button type="button"
+          id="closeSchoolDetails"
+          class="event-modal-close"
+          aria-label="Fermer">
+    <i data-lucide="x"></i>
+  </button>
+
+  <p class="eyebrow">COURS ÉCOLEDIRECTE</p>
+
+  <h2 id="schoolDetailsTitle">Cours</h2>
+
+  <div class="event-details-info">
+
+    <div class="event-detail-row">
+      <i data-lucide="calendar-days"></i>
+      <span id="schoolDetailsDate"></span>
+    </div>
+
+    <div class="event-detail-row">
+      <i data-lucide="clock"></i>
+      <span id="schoolDetailsTime"></span>
+    </div>
+
+    <div class="event-detail-row">
+      <i data-lucide="timer"></i>
+      <span id="schoolDetailsDuration"></span>
+    </div>
+
+    <div class="event-detail-row"
+         id="schoolLocationRow" hidden>
+      <i data-lucide="map-pin"></i>
+      <span id="schoolDetailsLocation"></span>
+    </div>
+
+    <div class="event-detail-row"
+         id="schoolDescriptionRow" hidden>
+      <i data-lucide="info"></i>
+      <span id="schoolDetailsDescription"></span>
+    </div>
+
+  </div>
+
+  <div class="school-details-footer">
+    <i data-lucide="lock"></i>
+    <span>Cours synchronisé depuis ÉcoleDirecte.
+    Non modifiable.</span>
+  </div>
+
+</dialog>
+
+<article class="panel" style="display: none;"><div class="panel-heading"><h2>Mes événements</h2><span class="muted" id="eventCount">0 événement</span></div><div id="eventList" class="data-list empty-state">Aucun événement ajouté.</div></article>
       </section>
 
-      <section class="page" id="page-time">
-        <div class="page-heading"><div><p class="eyebrow">SUIVI D'ACTIVITÉ</p><h1>Temps de travail</h1><p class="muted">Mesure le temps consacré à tes activités.</p></div></div>
-        <article class="panel timer-panel"><p class="eyebrow">CHRONOMÈTRE</p><div class="timer-display" id="timerDisplay">00:00:00</div><label class="timer-label">Sur quelle activité travailles-tu ?<input id="timerLabel" placeholder="Ex. Projet personnel, révisions…"></label><div class="timer-actions"><button class="primary-btn" id="timerStart">▶ Démarrer</button><button class="secondary-btn" id="timerStop" disabled>■ Arrêter et enregistrer</button></div><p class="muted small" id="timerStatus">Le compteur est prêt.</p></article>
-        <article class="panel"><div class="panel-heading"><h2>Historique</h2><span class="muted" id="timeTotal">Total : 0 min</span></div><div id="timeList" class="data-list empty-state">Aucune session enregistrée.</div></article>
-      </section>
+      <!-- PULSE - Focus Premium -->
 
-      <section class="page" id="page-tasks">
+<section class="page" id="page-time">
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">PRODUCTIVITÉ & CONCENTRATION</p>
+      <h1>Temps de travail</h1>
+      <p class="muted">
+        Reste concentré et suis ta progression.
+      </p>
+    </div>
+  </div>
+
+  <!-- Statistiques -->
+
+  <div class="focus-stats">
+
+    <article class="panel focus-stat">
+      <div class="focus-stat-icon blue">
+        <i data-lucide="clock"></i>
+      </div>
+      <div>
+        <span>Aujourd'hui</span>
+        <strong id="focusToday">0 h 00</strong>
+        <small>Temps de travail</small>
+      </div>
+    </article>
+
+    <article class="panel focus-stat">
+      <div class="focus-stat-icon green">
+        <i data-lucide="calendar-days"></i>
+      </div>
+      <div>
+        <span>Cette semaine</span>
+        <strong id="focusWeek">0 h 00</strong>
+        <small>Temps cumulé</small>
+      </div>
+    </article>
+
+    <article class="panel focus-stat">
+      <div class="focus-stat-icon orange">
+        <i data-lucide="flame"></i>
+      </div>
+      <div>
+        <span>Sessions</span>
+        <strong id="focusSessions">0</strong>
+        <small>Sessions enregistrées</small>
+      </div>
+    </article>
+
+  </div>
+
+  <div class="focus-main-grid">
+
+    <!-- Chronomètre -->
+
+    <article class="panel focus-timer-panel">
+
+      <div class="panel-heading">
+        <div>
+          <h2>Session de travail</h2>
+          <p class="muted">Concentre-toi sur tes objectifs.</p>
+        </div>
+        <i data-lucide="timer"></i>
+      </div>
+
+      <div class="focus-modes">
+
+        <button type="button"
+                id="focusStopwatchMode"
+                class="focus-mode active">
+          <i data-lucide="timer"></i>
+          Chronomètre
+        </button>
+
+        <button type="button"
+                id="focusPomodoroMode"
+                class="focus-mode"
+                disabled>
+          <i data-lucide="hourglass"></i>
+          Pomodoro
+        </button>
+
+      </div>
+
+      <div class="focus-timer-ring" id="focusTimerRing">
+
+        <div class="focus-timer-inner">
+
+          <p class="eyebrow">CONCENTRATION</p>
+
+          <div class="timer-display" id="timerDisplay">
+            00:00:00
+          </div>
+
+          <p class="muted" id="timerStatus">
+            Le compteur est prêt.
+          </p>
+
+        </div>
+
+      </div>
+
+      <div class="focus-fields">
+
+        <label>
+          Activité
+          <input id="timerLabel"
+                 placeholder="Ex. Révisions, projet personnel...">
+        </label>
+
+        <label>
+          Catégorie
+          <select id="focusCategory">
+            <option value="Études">Études</option>
+            <option value="Révisions">Révisions</option>
+            <option value="Devoirs">Devoirs</option>
+            <option value="Projet personnel">Projet personnel</option>
+            <option value="Travail">Travail</option>
+            <option value="Autre">Autre</option>
+          </select>
+        </label>
+
+      </div>
+
+      <div class="focus-timer-actions">
+
+        <button type="button"
+                class="primary-btn"
+                id="timerStart">
+          <i data-lucide="play"></i>
+          Démarrer
+        </button>
+
+        <button type="button"
+                class="secondary-btn"
+                id="timerPause"
+                disabled>
+          <i data-lucide="pause"></i>
+          Pause
+        </button>
+
+        <button type="button"
+                class="secondary-btn"
+                id="timerStop"
+                disabled>
+          <i data-lucide="square"></i>
+          Terminer
+        </button>
+
+      </div>
+
+    </article>
+
+    <!-- Objectif et activité -->
+
+    <div class="focus-side">
+
+      <article class="panel focus-goal-panel">
+
+        <div class="panel-heading">
+          <h2>Objectif quotidien</h2>
+
+          <button type="button"
+                  class="secondary-btn"
+                  id="focusEditGoal"
+                  aria-label="Modifier mon objectif"
+                  disabled>
+            <i data-lucide="settings"></i>
+          </button>
+
+        </div>
+
+        <div class="focus-goal-value">
+          <strong id="focusGoalCurrent">0 h 00</strong>
+          <span id="focusGoalTarget">/ 2 h</span>
+        </div>
+
+        <div class="focus-progress">
+          <div id="focusGoalProgress"></div>
+        </div>
+
+        <p class="muted" id="focusGoalMessage">
+          Commence ta première session.
+        </p>
+
+      </article>
+
+      <article class="panel focus-chart-panel">
+
+        <div class="panel-heading">
+          <div>
+            <h2>Activité de la semaine</h2>
+            <p class="muted">Ta progression sur 7 jours.</p>
+          </div>
+          <i data-lucide="chart-no-axes-column"></i>
+        </div>
+
+        <div class="focus-chart-container">
+          <canvas id="focusWeekChart"></canvas>
+        </div>
+
+        <p class="muted" id="focusWeekTotal">
+          Temps total : 0 min
+        </p>
+
+      </article>
+
+    </div>
+
+  </div>
+
+  <!-- Historique -->
+
+  <article class="panel focus-history-panel">
+
+    <div class="panel-heading">
+
+      <div>
+        <h2>Historique des sessions</h2>
+        <p class="muted">
+  Retrouve toutes tes activités.
+</p>
+      </div>
+
+      <button type="button"
+              class="secondary-btn"
+              id="focusAddSession"
+              disabled>
+        <i data-lucide="plus"></i>
+        Ajouter une session
+      </button>
+
+    </div>
+
+    
+
+      <div class="focus-history-summary">
+
+  <div class="focus-history-stat">
+    <i data-lucide="clock"></i>
+    <div>
+      <span>Temps total</span>
+      <strong id="timeTotal">0 min</strong>
+    </div>
+  </div>
+
+  <div class="focus-history-stat">
+    <i data-lucide="check-circle"></i>
+    <div>
+      <span>Sessions terminées</span>
+      <strong id="focusHistoryCount">0</strong>
+    </div>
+  </div>
+
+</div>
+
+<div class="focus-history-filters">
+
+      <div class="focus-search-box">
+
+  <i data-lucide="search"></i>
+
+  <input type="search"
+         id="focusSearch"
+         aria-label="Rechercher une activité"
+         placeholder="Rechercher une activité..."
+         disabled>
+
+</div>
+
+      <select id="focusFilter" disabled>
+        <option value="all">Toutes les catégories</option>
+        <option value="Études">Études</option>
+        <option value="Révisions">Révisions</option>
+        <option value="Devoirs">Devoirs</option>
+        <option value="Projet personnel">Projet personnel</option>
+        <option value="Travail">Travail</option>
+        <option value="Autre">Autre</option>
+      </select>
+
+    </div>
+
+    <div id="timeList" class="data-list empty-state">
+      Aucune session enregistrée.
+    </div>
+
+  </article>
+
+</section>
+
+<!-- PULSE Focus - Gestion des sessions -->
+
+<dialog id="focusSessionModal"
+        class="panel event-modal"
+        aria-labelledby="focusSessionTitle">
+
+  <button type="button"
+          class="event-modal-close"
+          id="closeFocusSession"
+          aria-label="Fermer">
+    <i data-lucide="x"></i>
+  </button>
+
+  <p class="eyebrow">PULSE FOCUS</p>
+
+  <h2 id="focusSessionTitle">
+    Ajouter une session
+  </h2>
+
+  <p class="muted">
+    Enregistre une activité réalisée sans chronomètre.
+  </p>
+
+  <form id="focusSessionForm">
+
+    <label>
+      Nom de l'activité
+      <input id="focusSessionLabel"
+             placeholder="Ex. Révisions espagnol"
+             maxlength="120"
+             required>
+    </label>
+
+    <label>
+      Catégorie
+
+      <select id="focusSessionCategory">
+        <option value="Études">Études</option>
+        <option value="Révisions">Révisions</option>
+        <option value="Devoirs">Devoirs</option>
+        <option value="Projet personnel">Projet personnel</option>
+        <option value="Travail">Travail</option>
+        <option value="Autre">Autre</option>
+      </select>
+
+    </label>
+
+    <label>
+      Date de la session
+      <input type="date"
+             id="focusSessionDate"
+             required>
+    </label>
+
+    <div class="focus-session-hours">
+
+      <label>
+        Heure de début
+        <input type="time"
+               id="focusSessionStart"
+               required>
+      </label>
+
+      <label>
+        Heure de fin
+        <input type="time"
+               id="focusSessionEnd"
+               required>
+      </label>
+
+    </div>
+
+    <div class="focus-session-preview">
+
+      <i data-lucide="timer"></i>
+
+      <span>Durée totale</span>
+
+      <strong id="focusSessionDuration">
+        0 min
+      </strong>
+
+    </div>
+
+    <button type="submit"
+            class="primary-btn"
+            id="focusSessionSave">
+
+      <i data-lucide="check"></i>
+      Enregistrer la session
+
+    </button>
+
+  </form>
+
+</dialog>      
+
+<section class="page" id="page-tasks">
         <div class="page-heading"><div><p class="eyebrow">PRODUCTIVITÉ</p><h1>Mes tâches</h1><p class="muted">Transforme tes idées en actions concrètes.</p></div></div>
         <article class="panel"><form id="taskForm" class="inline-form"><label class="grow">Nouvelle tâche<input id="taskTitle" required placeholder="Que dois-tu faire ?"></label><label>Priorité<select id="taskPriority"><option value="Normale">Normale</option><option value="Haute">Haute</option><option value="Basse">Basse</option></select></label><button class="primary-btn">＋ Ajouter</button></form></article>
         <article class="panel"><div class="panel-heading"><h2>Ma liste</h2><span class="muted" id="taskCount">0 tâche</span></div><div id="taskList" class="data-list empty-state">Tu n'as pas encore de tâche.</div></article>

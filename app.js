@@ -77,7 +77,7 @@ function updateSchoolConnection(connected) {
   );
 
   status.textContent = connected
-    ? "ÉcoleDirecte connecté"
+    ? "● Connecté"
     : "ÉcoleDirecte non connecté";
 
   status.classList.toggle("connected", connected);
@@ -547,10 +547,24 @@ groups.forEach(group => {
     return events;
   });
 
-  $("#weekBody").innerHTML = Array.from(
-    { length: 15 },
+  const allVisibleEvents = dayEvents.flat();
+
+const firstHour = Math.min(
+  7,
+  ...allVisibleEvents.map(e => Math.floor(e.start / 60))
+);
+
+const lastHour = Math.max(
+  21,
+  ...allVisibleEvents.map(e =>
+    Math.min(23, Math.ceil(e.end / 60) - 1)
+  )
+);
+
+$("#weekBody").innerHTML = Array.from(
+    { length: lastHour - firstHour + 1 },
     (_, index) => {
-      const h = index + 7;
+      const h = index + firstHour;
       return `
       <tr>
         <th class="hour-cell">
@@ -581,12 +595,15 @@ groups.forEach(group => {
                 
 
                 
-const tag = e.isSchool ? "div" : "button";
+const tag = "button";
 
 return `
   <${tag}
-    class="calendar-event ${e.isSchool ? "school-calendar-event" : ""}"
-    ${e.isSchool ? "" : `type="button" data-calendar-event="${escapeHTML(e.id)}"`}
+    class="calendar-event ${e.isSchool ? "school-calendar-event" : ""} ${(e.end - e.start) <= 15 ? "event-mini" : (e.end - e.start) <= 30 ? "event-compact" : (e.end - e.start) <= 45 ? "event-medium" : "event-normal"}"
+    type="button"
+${e.isSchool
+  ? `data-school-event="${escapeHTML(e.id)}"`
+  : `data-calendar-event="${escapeHTML(e.id)}"`}
     title="${escapeHTML(e.title)}"
     style="
       --event-color: ${color};
@@ -612,7 +629,13 @@ return `
     `;
     }
   ).join("");
-  $$("[data-calendar-event]").forEach(b=>b.addEventListener("click",()=>editEvent(b.dataset.calendarEvent)));
+  $$("[data-calendar-event]").forEach(b =>
+  b.addEventListener("click", () => {
+    openEventDetails(b.dataset.calendarEvent);
+  })
+);
+
+updateCurrentTimeLine();
 }
 function updateCurrentTimeLine() {
   $$(".current-time-line").forEach(el => el.remove());
@@ -622,7 +645,10 @@ function updateCurrentTimeLine() {
   const minutes = now.getMinutes();
 
   const rows = $$("#weekBody tr");
-  const row = rows[hour];
+
+const row = rows.find(r =>
+  r.querySelector(`td[data-hour="${hour}"]`)
+);
 
   if (!row) return;
 
@@ -666,10 +692,9 @@ $("#weekBody").addEventListener("click", event => {
     ? "23:59"
     : String(hour + 1).padStart(2, "0") + ":00";
 
-  $("#eventForm").scrollIntoView({
-    behavior: "smooth",
-    block: "center"
-  });
+  if (!eventModal.open) {
+  eventModal.showModal();
+}
 
   $("#eventTitle").focus({ preventScroll: true });
 });
@@ -692,12 +717,127 @@ function editEvent(eventId) {
   $("#eventSubmit").textContent = "Enregistrer";
   $("#eventCancel").hidden = false;
 
-  $("#eventForm").scrollIntoView({
-    behavior: "smooth",
-    block: "center"
-  });
+  if (!eventModal.open) {
+  eventModal.showModal();
+}
 }
 function renderEvents(){const sorted=[...data.events].sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));$("#eventCount").textContent=`${sorted.length} événement${sorted.length>1?"s":""}`;$("#eventList").classList.toggle("empty-state",!sorted.length);$("#eventList").innerHTML=sorted.length?sorted.map(e=>`<div class="data-row"><div class="data-row-main"><b>${escapeHTML(e.title)}</b><small>${dateLabel(e.date)} · ${escapeHTML(e.time||"Horaire non défini")}${e.endTime?" – "+escapeHTML(e.endTime):""}</small></div><button class="text-btn" data-edit-event="${e.id}">Modifier</button><button class="delete-btn" data-del-event="${e.id}" aria-label="Supprimer">×</button></div>`).join(""):"Aucun événement ajouté.";$$('[data-del-event]').forEach(b=>b.onclick=()=>pulseDelete("events",b.dataset.delEvent,"cet événement"));$$('[data-edit-event]').forEach(b=>b.onclick=()=>editEvent(b.dataset.editEvent));renderWeek();const today=localISODate(new Date()),todayEvents=sorted.filter(e=>e.date===today);$("#dashEvents").classList.toggle("empty-state",!todayEvents.length);$("#dashEvents").innerHTML=todayEvents.length?todayEvents.map(e=>`<div class="data-row"><div class="data-row-main"><b>${escapeHTML(e.title)}</b><small>${escapeHTML(e.time||"Horaire non défini")}${e.endTime?" – "+escapeHTML(e.endTime):""}</small></div></div>`).join(""):"Aucun événement prévu aujourd'hui."}
+
+// PULSE - Résumé intelligent de la journée
+
+function renderDashboardDay() {
+
+  const now = new Date();
+  const today = localISODate(now);
+
+  const currentTime = now.toTimeString().slice(0, 5);
+
+  const courses = (data.schoolSchedule || [])
+    .filter(e =>
+      String(e.title || "").trim() &&
+      String(e.status || "").toUpperCase() !== "CANCELLED"
+    )
+    .map(e => ({ ...e, isSchool: true }));
+
+  const personal = data.events
+    .filter(e =>
+      e.source !== "ecoledirecte" &&
+      !String(e.id).startsWith("ecoledirecte-")
+    )
+    .map(e => ({ ...e, isSchool: false }));
+
+  const events = [...courses, ...personal]
+    .sort((a, b) =>
+      (a.date + (a.time || "")).localeCompare(
+        b.date + (b.time || "")
+      )
+    );
+
+  const todayEvents = events.filter(
+    e => e.date === today
+  );
+
+  $("#dashDayDate").textContent =
+    now.toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+
+  $("#dashDayCourses").textContent =
+    todayEvents.filter(e => e.isSchool).length;
+
+  $("#dashDayPersonal").textContent =
+    todayEvents.filter(e => !e.isSchool).length;
+
+  $("#dashDayTasks").textContent =
+    data.tasks.filter(t => !t.done).length;
+
+  const container = $("#dashEvents");
+
+  container.classList.toggle(
+    "empty-state",
+    !todayEvents.length
+  );
+
+  container.innerHTML = todayEvents.length
+    ? todayEvents.map(e => `
+      <div class="dashboard-event-row">
+
+        <div class="dashboard-event-icon">
+          <i data-lucide="${
+            e.isSchool ? "graduation-cap" : "calendar"
+          }"></i>
+        </div>
+
+        <div class="dashboard-event-info">
+          <strong>${escapeHTML(e.title)}</strong>
+
+          <small>
+            ${escapeHTML(e.time || "")}
+            ${e.endTime ? " – " + escapeHTML(e.endTime) : ""}
+          </small>
+        </div>
+
+        <span class="dashboard-event-type">
+          ${e.isSchool ? "Cours" : "Personnel"}
+        </span>
+
+      </div>
+    `).join("")
+    : `
+      <div class="dashboard-free-day">
+
+        <div class="free-day-icon">
+          <i data-lucide="calendar-check"></i>
+        </div>
+
+        <strong>Ta journée est libre !</strong>
+
+        <p>Aucun cours ni événement prévu aujourd'hui.</p>
+
+      </div>
+    `;
+
+  const next = events.find(e =>
+    e.date > today ||
+    (e.date === today && e.time >= currentTime)
+  );
+
+  $("#dashNextTitle").textContent = next
+    ? next.title
+    : "Aucun événement à venir";
+
+  $("#dashNextTime").textContent = next
+    ? dateLabel(next.date) + " · " + (next.time || "")
+    : "Rien de prévu pour le moment.";
+
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+
+}
 
 function renderUpcomingEvents(){
   const container = $("#dashUpcomingEvents");
@@ -728,8 +868,304 @@ function renderUpcomingEvents(){
     : "Aucun événement à venir.";
 }
 function duration(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return [h,m,sec].map(n=>String(n).padStart(2,"0")).join(":")}
-function renderTimer(){const elapsed=data.timer?Date.now()-data.timer.started:0;$("#timerDisplay").textContent=duration(elapsed);$("#timerStart").disabled=!!data.timer;$("#timerStop").disabled=!data.timer;$("#timerStatus").textContent=data.timer?`En cours : ${data.timer.label||"Activité sans nom"}`:"Le compteur est prêt."}
-function renderSessions(){const total=data.sessions.reduce((a,s)=>a+s.seconds,0);$("#timeTotal").textContent=`Total : ${Math.round(total/60)} min`;$("#timeList").classList.toggle("empty-state",!data.sessions.length);$("#timeList").innerHTML=data.sessions.length?[...data.sessions].reverse().map(s=>`<div class="data-row"><div class="data-row-main"><b>${escapeHTML(s.label||"Activité sans nom")}</b><small>${new Date(s.date).toLocaleString("fr-FR")}</small></div><span class="amount">${duration(s.seconds*1000)}</span><button class="delete-btn" data-del-session="${s.id}">×</button></div>`).join(""):"Aucune session enregistrée.";$$("[data-del-session]").forEach(b=>b.onclick=()=>pulseDelete("sessions",b.dataset.delSession,"cette session"));$("#dashTime").textContent=`${Math.floor(total/3600)}h ${String(Math.floor(total%3600/60)).padStart(2,"0")}`}
+function getFocusElapsed() {
+
+  if (!data.timer) return 0;
+
+  const elapsed = Number(data.timer.elapsed) || 0;
+
+  if (data.timer.paused) return elapsed;
+
+  return elapsed + Math.max(
+    0,
+    Date.now() - data.timer.started
+  );
+
+}
+
+function renderTimer() {
+
+  const active = !!data.timer;
+  const paused = active && !!data.timer.paused;
+  const elapsed = getFocusElapsed();
+
+  const blocked = !currentUser || syncBlocked;
+
+  $("#timerDisplay").textContent = duration(elapsed);
+
+  $("#timerStart").disabled = active || blocked;
+  $("#timerPause").disabled = !active || blocked;
+  $("#timerStop").disabled = !active || blocked;
+
+  $("#timerLabel").disabled = active;
+  $("#focusCategory").disabled = active;
+
+  if (active) {
+    $("#timerLabel").value = data.timer.label || "";
+    $("#focusCategory").value =
+      data.timer.category || "Autre";
+  }
+
+  $("#timerPause").innerHTML = paused
+    ? '<i data-lucide="play"></i> Reprendre'
+    : '<i data-lucide="pause"></i> Pause';
+
+  $("#timerStatus").textContent = !active
+    ? "Prêt à travailler"
+    : paused
+      ? "Session en pause"
+      : "Session en cours";
+
+  const progress = (elapsed % 3600000) / 3600000 * 360;
+
+  $("#focusTimerRing").style.setProperty(
+    "--focus-progress",
+    progress + "deg"
+  );
+
+  $("#focusTimerRing").classList.toggle(
+    "running",
+    active && !paused
+  );
+
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+
+}
+// PULSE Focus - Historique Premium
+
+function formatFocusDuration(seconds) {
+
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+
+  if (h) return `${h} h${m ? " " + m + " min" : ""}`;
+  if (m) return `${m} min${s ? " " + s + " sec" : ""}`;
+
+  return `${s} sec`;
+
+}
+
+function renderSessions() {
+
+  const sessions = data.sessions;
+
+  const total = sessions.reduce(
+    (sum, s) => sum + (Number(s.seconds) || 0), 0
+  );
+
+  $("#timeTotal").textContent =
+    formatFocusDuration(total);
+
+  $("#focusHistoryCount").textContent =
+    sessions.length;
+
+  $("#dashTime").textContent =
+    `${Math.floor(total / 3600)}h ${String(
+      Math.floor(total % 3600 / 60)
+    ).padStart(2, "0")}`;
+
+  const categories = {
+
+    "Études": {
+      icon: "graduation-cap",
+      color: "#34d399",
+      bg: "#153a35"
+    },
+
+    "Révisions": {
+      icon: "book-open",
+      color: "#c084fc",
+      bg: "#302544"
+    },
+
+    "Devoirs": {
+      icon: "notebook-pen",
+      color: "#fbbf24",
+      bg: "#3d3420"
+    },
+
+    "Projet personnel": {
+      icon: "code",
+      color: "#60a5fa",
+      bg: "#192f4c"
+    },
+
+    "Travail": {
+      icon: "briefcase-business",
+      color: "#fb923c",
+      bg: "#402c20"
+    },
+
+    "Autre": {
+      icon: "clock",
+      color: "#94a3b8",
+      bg: "#293548"
+    }
+
+  };
+
+  const search = $("#focusSearch").value
+    .trim().toLowerCase();
+
+  const filter = $("#focusFilter").value;
+
+  const filtered = sessions.filter(s => {
+
+    const category = s.category || "Autre";
+
+    const matchesSearch =
+      (s.label || "").toLowerCase().includes(search);
+
+    const matchesCategory =
+      filter === "all" || category === filter;
+
+    return matchesSearch && matchesCategory;
+
+  }).sort((a, b) =>
+    new Date(b.date) - new Date(a.date)
+  );
+
+  const list = $("#timeList");
+
+  list.classList.toggle(
+    "empty-state", !filtered.length
+  );
+
+  if (!filtered.length) {
+
+    list.textContent = sessions.length
+      ? "Aucune session ne correspond à ta recherche."
+      : "Aucune session enregistrée.";
+
+    return;
+
+  }
+
+  const today = new Date().toDateString();
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  let lastDay = "";
+  let html = "";
+
+  filtered.forEach(s => {
+
+    const end = new Date(s.date);
+    const day = end.toDateString();
+
+    const category = s.category || "Autre";
+
+    const style =
+      categories[category] || categories["Autre"];
+
+    if (day !== lastDay) {
+
+      const dayLabel = day === today
+        ? "Aujourd'hui"
+        : day === yesterday.toDateString()
+          ? "Hier"
+          : end.toLocaleDateString("fr-FR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric"
+            });
+
+      html += `
+        <div class="focus-history-day">
+          ${escapeHTML(dayLabel)}
+        </div>
+      `;
+
+      lastDay = day;
+
+    }
+
+    const endTime = end.toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+
+    html += `
+      <div class="focus-session-card"
+           style="--session-color:${style.color};
+                  --session-bg:${style.bg};">
+
+        <div class="focus-session-icon">
+          <i data-lucide="${style.icon}"></i>
+        </div>
+
+        <div class="focus-session-info">
+
+          <strong>
+            ${escapeHTML(s.label || "Activité sans nom")}
+          </strong>
+
+          <span class="focus-session-category">
+            ${escapeHTML(category)}
+          </span>
+
+          <span class="focus-session-time">
+            Terminée à ${endTime}
+          </span>
+
+        </div>
+
+        <div class="focus-session-result">
+
+          <span class="focus-session-duration">
+            ${formatFocusDuration(s.seconds)}
+          </span>
+
+          <span class="focus-session-completed">
+            <i data-lucide="check-circle"></i>
+            Terminée
+          </span>
+
+        </div>
+
+        <button type="button"
+        class="focus-session-menu"
+        data-edit-session="${escapeHTML(String(s.id))}"
+        aria-label="Modifier la session"
+        title="Modifier la session">
+  <i data-lucide="pencil"></i>
+</button>
+
+        <button type="button"
+                class="focus-session-menu"
+                data-del-session="${escapeHTML(String(s.id))}"
+                aria-label="Supprimer la session"
+                title="Supprimer la session">
+          <i data-lucide="trash-2"></i>
+        </button>
+
+      </div>
+    `;
+
+  });
+
+  list.innerHTML = html;
+
+  $$("[data-del-session]").forEach(b => {
+
+    b.onclick = () => pulseDelete(
+      "sessions",
+      b.dataset.delSession,
+      "cette session"
+    );
+
+  });
+
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+
+}
 
 // PULSE V1.3 - Gestion des finances
 
@@ -915,7 +1351,8 @@ function renderAll() {
   renderProfileAvatar();
   renderTasks();
   renderEvents();
-  renderUpcomingEvents();
+renderUpcomingEvents();
+renderDashboardDay();
   renderTimer();
   renderSessions();
   renderFinance();
@@ -989,20 +1426,76 @@ $("#weekToday").addEventListener("click", () => {
   renderWeek();
   updateCurrentTimeLine();
 });
+// PULSE Focus - Commandes du chronomètre
+
 $("#timerStart").addEventListener("click", () => {
-  if (!currentUser || data.timer) return;
+
+  if (!currentUser || syncBlocked || data.timer) return;
 
   data.timer = {
     started: Date.now(),
-    label: $("#timerLabel").value.trim()
+    elapsed: 0,
+    paused: false,
+    label: $("#timerLabel").value.trim(),
+    category: $("#focusCategory").value
   };
 
   clearInterval(timerInterval);
   timerInterval = setInterval(renderTimer, 1000);
 
   save();
+
 });
-$("#timerStop").addEventListener("click",()=>{if(!data.timer)return;const seconds=Math.max(1,Math.round((Date.now()-data.timer.started)/1000));data.sessions.push({id:id(),label:data.timer.label,seconds,date:new Date().toISOString()});data.timer=null;clearInterval(timerInterval);save();toast("Session enregistrée.")});
+
+$("#timerPause").addEventListener("click", () => {
+
+  if (!currentUser || syncBlocked || !data.timer) return;
+
+  if (data.timer.paused) {
+
+    data.timer.started = Date.now();
+    data.timer.paused = false;
+
+  } else {
+
+    data.timer.elapsed = getFocusElapsed();
+    data.timer.paused = true;
+
+  }
+
+  save();
+
+});
+
+$("#timerStop").addEventListener("click", () => {
+
+  if (!currentUser || syncBlocked || !data.timer) return;
+
+  const seconds = Math.max(
+    1,
+    Math.round(getFocusElapsed() / 1000)
+  );
+
+  data.sessions.push({
+    id: id(),
+    label: data.timer.label,
+    category: data.timer.category || "Autre",
+    seconds,
+    date: new Date().toISOString()
+  });
+
+  data.timer = null;
+
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  $("#timerLabel").value = "";
+
+  save();
+
+  toast("Session enregistrée.");
+
+});
 
 // PULSE V1.3 - Enregistrement des transactions
 
@@ -5381,3 +5874,2246 @@ document.getElementById("schoolDisconnectBtn")
     }
 
   });
+
+  // PULSE - Actualisation automatique du résumé
+
+setInterval(() => {
+  if (!currentUser || document.hidden) return;
+
+  renderDashboardDay();
+
+}, 60000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentUser) {
+    renderDashboardDay();
+  }
+});
+
+document.querySelectorAll(".stat-clickable")
+  .forEach(card => {
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        card.click();
+      }
+    });
+  });
+
+  // PULSE V1.4 - Salutation dynamique
+
+function updateGreeting() {
+
+  const hour = new Date().getHours();
+
+  let greeting = "Bonjour";
+
+  if (hour >= 12 && hour < 18) {
+    greeting = "Bon après-midi";
+  } else if (hour >= 18 || hour < 5) {
+    greeting = "Bonsoir";
+  }
+
+  document.getElementById("greetingText")
+    .textContent = greeting;
+
+}
+
+updateGreeting();
+
+setInterval(updateGreeting, 60000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    updateGreeting();
+  }
+});
+
+// PULSE - Fenêtre événement Premium
+
+const eventModal = document.getElementById("eventModal");
+
+document.getElementById("openEventModal")
+  .addEventListener("click", () => {
+
+    if (!currentUser || syncBlocked) return;
+
+    resetEventForm();
+    eventModal.showModal();
+
+  });
+
+document.getElementById("closeEventModal")
+  .addEventListener("click", () => {
+
+    eventModal.close();
+    resetEventForm();
+
+  });
+
+eventModal.addEventListener("close", () => {
+  resetEventForm();
+});
+
+// PULSE - Calendrier personnalisé
+
+const pulseDatePicker = document.getElementById("pulseDatePicker");
+const pulseDateInput = document.getElementById("eventDate");
+const pulseDateDisplay = document.getElementById("eventDateDisplay");
+
+let pickerDate = new Date();
+
+function refreshDateDisplay() {
+  const value = pulseDateInput.value;
+
+  pulseDateDisplay.textContent = value
+    ? new Date(value + "T12:00:00").toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      })
+    : "Choisir une date";
+}
+
+function selectPulseDate(date) {
+  pulseDateInput.value = localISODate(date);
+  refreshDateDisplay();
+  pulseDatePicker.hidden = true;
+
+  document.getElementById("openDatePicker").focus();
+}
+
+function renderPulseDatePicker() {
+  const year = pickerDate.getFullYear();
+  const month = pickerDate.getMonth();
+
+  document.getElementById("pickerMonthLabel").textContent =
+    pickerDate.toLocaleDateString("fr-FR", {
+      month: "long",
+      year: "numeric"
+    });
+
+  const firstDay = new Date(year, month, 1);
+  const offset = (firstDay.getDay() + 6) % 7;
+  const totalDays = new Date(year, month + 1, 0).getDate();
+
+  const container = document.getElementById("pickerDays");
+
+  container.innerHTML = "";
+
+  for (let i = 0; i < offset; i++) {
+    container.appendChild(document.createElement("span"));
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    const date = new Date(year, month, day, 12);
+    const value = localISODate(date);
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.textContent = day;
+
+    button.setAttribute(
+      "aria-label",
+      date.toLocaleDateString("fr-FR", {
+        dateStyle: "full"
+      })
+    );
+
+    if (value === localISODate(new Date())) {
+      button.classList.add("today");
+    }
+
+    if (value === pulseDateInput.value) {
+      button.classList.add("selected");
+    }
+
+    button.addEventListener("click", () => {
+      selectPulseDate(date);
+    });
+
+    container.appendChild(button);
+  }
+}
+
+document.getElementById("openDatePicker")
+  .addEventListener("click", () => {
+
+    pickerDate = pulseDateInput.value
+      ? new Date(pulseDateInput.value + "T12:00:00")
+      : new Date();
+
+    renderPulseDatePicker();
+
+    pulseDatePicker.hidden = false;
+
+    pulseDatePicker.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest"
+    });
+
+  });
+
+document.getElementById("pickerPrev")
+  .addEventListener("click", () => {
+    pickerDate = new Date(
+      pickerDate.getFullYear(),
+      pickerDate.getMonth() - 1,
+      1
+    );
+
+    renderPulseDatePicker();
+  });
+
+document.getElementById("pickerNext")
+  .addEventListener("click", () => {
+    pickerDate = new Date(
+      pickerDate.getFullYear(),
+      pickerDate.getMonth() + 1,
+      1
+    );
+
+    renderPulseDatePicker();
+  });
+
+document.getElementById("pickerToday")
+  .addEventListener("click", () => {
+    selectPulseDate(new Date());
+  });
+
+document.getElementById("closeDatePicker")
+  .addEventListener("click", () => {
+    pulseDatePicker.hidden = true;
+    document.getElementById("openDatePicker").focus();
+  });
+
+new MutationObserver(() => {
+  pulseDatePicker.hidden = true;
+
+  if (eventModal.open) {
+    refreshDateDisplay();
+  }
+}).observe(eventModal, {
+  attributes: true,
+  attributeFilter: ["open"]
+});
+
+refreshDateDisplay();
+
+// PULSE - Sélecteur d'heure personnalisé
+
+const pulseTimePicker = document.getElementById("pulseTimePicker");
+
+let activeTimeInput = null;
+let activeTimeButton = null;
+let selectedHour = 9;
+let selectedMinute = 0;
+
+function formatPulseTime(hour, minute) {
+  return String(hour).padStart(2, "0") + ":" +
+         String(minute).padStart(2, "0");
+}
+
+function refreshTimeDisplays() {
+  document.getElementById("eventTimeDisplay").textContent =
+    document.getElementById("eventTime").value || "09:00";
+
+  document.getElementById("eventEndTimeDisplay").textContent =
+    document.getElementById("eventEndTime").value || "10:00";
+}
+
+function renderPulseTimePicker() {
+  document.getElementById("pickerHour").textContent =
+    String(selectedHour).padStart(2, "0");
+
+  document.getElementById("pickerMinute").textContent =
+    String(selectedMinute).padStart(2, "0");
+
+  document.getElementById("confirmTimePicker").textContent =
+    "Valider · " + formatPulseTime(selectedHour, selectedMinute);
+
+  pulseTimePicker.querySelectorAll("[data-minute]").forEach(button => {
+    button.classList.toggle(
+      "selected",
+      Number(button.dataset.minute) === selectedMinute
+    );
+  });
+}
+
+function openPulseTimePicker(inputId, buttonId, title) {
+  activeTimeInput = document.getElementById(inputId);
+  activeTimeButton = document.getElementById(buttonId);
+
+  const [hour, minute] = (activeTimeInput.value || "09:00")
+    .split(":").map(Number);
+
+  selectedHour = hour;
+  selectedMinute = minute;
+
+  document.getElementById("timePickerHeading").textContent = title;
+
+  pulseDatePicker.hidden = true;
+
+  renderPulseTimePicker();
+
+  pulseTimePicker.hidden = false;
+
+  pulseTimePicker.scrollIntoView({
+    behavior: "smooth",
+    block: "nearest"
+  });
+}
+
+document.getElementById("openStartTimePicker")
+  .addEventListener("click", () => {
+    openPulseTimePicker(
+      "eventTime",
+      "openStartTimePicker",
+      "Heure de début"
+    );
+  });
+
+document.getElementById("openEndTimePicker")
+  .addEventListener("click", () => {
+    openPulseTimePicker(
+      "eventEndTime",
+      "openEndTimePicker",
+      "Heure de fin"
+    );
+  });
+
+document.getElementById("hourUp")
+  .addEventListener("click", () => {
+    selectedHour = (selectedHour + 1) % 24;
+    renderPulseTimePicker();
+  });
+
+document.getElementById("hourDown")
+  .addEventListener("click", () => {
+    selectedHour = (selectedHour + 23) % 24;
+    renderPulseTimePicker();
+  });
+
+document.getElementById("minuteUp")
+  .addEventListener("click", () => {
+    selectedMinute = (selectedMinute + 1) % 60;
+    renderPulseTimePicker();
+  });
+
+document.getElementById("minuteDown")
+  .addEventListener("click", () => {
+    selectedMinute = (selectedMinute + 59) % 60;
+    renderPulseTimePicker();
+  });
+
+pulseTimePicker.querySelectorAll("[data-minute]").forEach(button => {
+  button.addEventListener("click", () => {
+    selectedMinute = Number(button.dataset.minute);
+    renderPulseTimePicker();
+  });
+});
+
+function closePulseTimePicker() {
+  pulseTimePicker.hidden = true;
+
+  if (activeTimeButton) {
+    activeTimeButton.focus();
+  }
+}
+
+document.getElementById("confirmTimePicker")
+  .addEventListener("click", () => {
+    if (!activeTimeInput) return;
+
+    activeTimeInput.value =
+      formatPulseTime(selectedHour, selectedMinute);
+
+    refreshTimeDisplays();
+    closePulseTimePicker();
+  });
+
+document.getElementById("closeTimePicker")
+  .addEventListener("click", closePulseTimePicker);
+
+document.getElementById("openDatePicker")
+  .addEventListener("click", () => {
+    pulseTimePicker.hidden = true;
+  });
+
+new MutationObserver(() => {
+  pulseTimePicker.hidden = true;
+  activeTimeInput = null;
+  activeTimeButton = null;
+
+  if (eventModal.open) {
+    refreshTimeDisplays();
+  }
+}).observe(eventModal, {
+  attributes: true,
+  attributeFilter: ["open"]
+});
+
+refreshTimeDisplays();
+
+// PULSE - Gestion des événements depuis le calendrier
+
+let selectedCalendarEvent = null;
+
+const eventDetailsModal =
+  document.getElementById("eventDetailsModal");
+
+function openEventDetails(eventId) {
+  if (!currentUser || syncBlocked) return;
+
+  const event = data.events.find(e => e.id === eventId);
+
+  if (!event) return;
+
+  selectedCalendarEvent = eventId;
+
+  document.getElementById("eventDetailsTitle").textContent =
+    event.title;
+
+  document.getElementById("eventDetailsDate").textContent =
+    new Date(event.date + "T12:00:00").toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+
+  document.getElementById("eventDetailsTime").textContent =
+    event.time + " – " + (event.endTime || event.time);
+
+    const toMinutes = time => {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+const duration = event.time && event.endTime
+  ? toMinutes(event.endTime) - toMinutes(event.time)
+  : 0;
+
+const hours = Math.floor(duration / 60);
+const minutes = duration % 60;
+
+document.getElementById("eventDetailsDuration").textContent =
+  duration > 0
+    ? "Durée : " +
+      (hours ? hours + " h " : "") +
+      (minutes ? minutes + " min" : "")
+    : "Durée non précisée";
+
+  document.getElementById("eventDetailsReminder").textContent =
+    !event.reminder || event.reminder === "none"
+      ? "Aucun rappel"
+      : event.reminder === "0"
+        ? "À l'heure de l'événement"
+        : event.reminder + " minutes avant";
+
+  if (!eventDetailsModal.open) {
+    eventDetailsModal.showModal();
+  }
+}
+
+document.getElementById("closeEventDetails")
+  .addEventListener("click", () => {
+    eventDetailsModal.close();
+  });
+
+document.getElementById("editSelectedEvent")
+  .addEventListener("click", () => {
+    if (!currentUser || syncBlocked || !selectedCalendarEvent) return;
+
+    eventDetailsModal.close();
+    editEvent(selectedCalendarEvent);
+  });
+
+document.getElementById("deleteSelectedEvent")
+  .addEventListener("click", async () => {
+    if (!currentUser || syncBlocked || !selectedCalendarEvent) return;
+
+    const eventId = selectedCalendarEvent;
+
+    eventDetailsModal.close();
+
+    await pulseDelete("events", eventId, "événement");
+  });
+
+  // PULSE - Détails des cours ÉcoleDirecte
+
+const schoolDetailsModal =
+  document.getElementById("schoolDetailsModal");
+
+function openSchoolDetails(eventId) {
+
+  if (!currentUser || syncBlocked) return;
+
+  const course = data.schoolSchedule.find(
+    e => e.id === eventId
+  );
+
+  if (!course) return;
+
+  $("#schoolDetailsTitle").textContent = course.title;
+
+  $("#schoolDetailsDate").textContent =
+    new Date(course.date + "T12:00:00")
+      .toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+
+  $("#schoolDetailsTime").textContent =
+    course.time + " – " + (course.endTime || "Non précisée");
+
+  const toMinutes = time => {
+    const [h, m] = time.split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  const duration = course.time && course.endTime
+    ? toMinutes(course.endTime) - toMinutes(course.time)
+    : 0;
+
+  const hours = Math.floor(duration / 60);
+  const minutes = duration % 60;
+
+  $("#schoolDetailsDuration").textContent =
+    duration > 0
+      ? "Durée : " +
+        (hours ? hours + " h " : "") +
+        (minutes ? minutes + " min" : "")
+      : "Durée non précisée";
+
+  $("#schoolLocationRow").hidden =
+    !course.location?.trim();
+
+  $("#schoolDetailsLocation").textContent =
+    course.location || "";
+
+  $("#schoolDescriptionRow").hidden =
+    !course.description?.trim();
+
+  $("#schoolDetailsDescription").textContent =
+    course.description || "";
+
+  if (!schoolDetailsModal.open) {
+    schoolDetailsModal.showModal();
+  }
+}
+
+$("#closeSchoolDetails").addEventListener("click", () => {
+  schoolDetailsModal.close();
+});
+
+$("#weekBody").addEventListener("click", event => {
+
+  const button = event.target.closest("[data-school-event]");
+
+  if (!button) return;
+
+  openSchoolDetails(button.dataset.schoolEvent);
+});
+
+// PULSE - Paramètres ÉcoleDirecte
+
+const schoolSettingsModal =
+  document.getElementById("schoolSettingsModal");
+
+document.getElementById("openSchoolSettings")
+  .addEventListener("click", () => {
+
+    if (!currentUser || syncBlocked) return;
+
+    if (!schoolSettingsModal.open) {
+      schoolSettingsModal.showModal();
+    }
+
+  });
+
+document.getElementById("closeSchoolSettings")
+  .addEventListener("click", () => {
+    schoolSettingsModal.close();
+  });
+
+schoolSettingsModal.addEventListener("close", () => {
+  document.getElementById("schoolIcalUrl").value = "";
+});
+
+// PULSE Focus - Filtres de l'historique
+
+$("#focusSearch").disabled = false;
+$("#focusFilter").disabled = false;
+
+$("#focusSearch").addEventListener(
+  "input", renderSessions
+);
+
+$("#focusFilter").addEventListener(
+  "change", renderSessions
+);
+
+/* ========================================
+   PULSE - SELECT PREMIUM
+======================================== */
+
+(() => {
+
+  const controls = new Map();
+  let opened = null;
+
+  function makeIcon(name, className) {
+    const icon = document.createElement("i");
+    icon.setAttribute("data-lucide", name);
+    icon.className = className;
+    return icon;
+  }
+
+  function optionStyle(label) {
+
+    const styles = {
+      "Études": ["graduation-cap", "#34d399"],
+      "Révisions": ["book-open", "#c084fc"],
+      "Devoirs": ["notebook-pen", "#fbbf24"],
+      "Projet personnel": ["code", "#60a5fa"],
+      "Travail": ["briefcase", "#fb923c"],
+      "Haute": ["flag", "#f87171"],
+      "Normale": ["flag", "#60a5fa"],
+      "Basse": ["flag", "#34d399"],
+      "Autre": ["layers", "#94a3b8"],
+      "Toutes les catégories": ["filter", "#60a5fa"],
+      "Aucun rappel": ["bell-off", "#94a3b8"]
+    };
+
+    return styles[label] || ["circle", "#94a3b8"];
+
+  }
+
+  function refreshIcons() {
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  }
+
+  function closeMenu(restoreFocus = false) {
+
+    if (!opened) return;
+
+    const control = opened;
+
+    opened = null;
+
+    control.menu.hidden = true;
+    control.wrapper.classList.remove("open");
+
+    control.trigger.setAttribute(
+      "aria-expanded", "false"
+    );
+
+    if (restoreFocus) {
+      control.trigger.focus();
+    }
+
+  }
+
+  function syncControl(control) {
+
+    const { select, trigger, value, wrapper } = control;
+
+    const option = select.options[select.selectedIndex];
+
+    value.textContent = option
+      ? option.textContent
+      : "Sélectionner";
+
+    trigger.disabled = select.matches(":disabled");
+
+    wrapper.hidden = select.hidden;
+
+    if (trigger.disabled && opened === control) {
+      closeMenu();
+    }
+
+  }
+
+  function positionMenu(control) {
+
+    const rect = control.trigger.getBoundingClientRect();
+
+    const below = window.innerHeight - rect.bottom - 12;
+    const above = rect.top - 12;
+
+    const openAbove = below < 180 && above > below;
+
+    const available = openAbove ? above : below;
+
+    control.menu.style.width =
+      Math.min(rect.width, window.innerWidth - 24) + "px";
+
+    control.menu.style.left =
+      Math.max(12, Math.min(
+        rect.left,
+        window.innerWidth - control.menu.offsetWidth - 12
+      )) + "px";
+
+    control.menu.style.maxHeight =
+      Math.max(40, Math.min(280, available - 6)) + "px";
+
+    control.menu.style.top = openAbove
+      ? Math.max(6, rect.top - control.menu.offsetHeight - 6) + "px"
+      : rect.bottom + 6 + "px";
+
+  }
+
+  function openMenu(control) {
+
+    if (control.trigger.disabled) return;
+
+    if (opened === control) {
+      closeMenu(true);
+      return;
+    }
+
+    closeMenu();
+
+    const { select, menu, wrapper, trigger } = control;
+
+    menu.replaceChildren();
+
+    Array.from(select.options).forEach((option, index) => {
+
+      if (option.hidden) return;
+
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "pulse-select-option";
+      button.disabled = option.disabled ||
+        !!option.closest("optgroup:disabled");
+
+      button.setAttribute("role", "option");
+      button.setAttribute(
+        "aria-selected", String(option.selected)
+      );
+
+      const [iconName, color] =
+        optionStyle(option.textContent.trim());
+
+      button.style.setProperty("--option-color", color);
+
+      button.appendChild(
+        makeIcon(iconName, "pulse-select-icon")
+      );
+
+      const label = document.createElement("span");
+      label.className = "pulse-select-option-label";
+      label.textContent = option.textContent;
+
+      button.appendChild(label);
+
+      if (option.selected) {
+
+        button.classList.add("selected");
+
+        button.appendChild(
+          makeIcon("check", "pulse-select-check")
+        );
+
+      }
+
+      button.addEventListener("click", () => {
+
+        if (select.matches(":disabled")) {
+          closeMenu();
+          return;
+        }
+
+        const changed = select.selectedIndex !== index;
+
+        select.selectedIndex = index;
+
+        closeMenu(true);
+        syncControl(control);
+
+        if (changed) {
+
+          select.dispatchEvent(
+            new Event("input", { bubbles: true })
+          );
+
+          select.dispatchEvent(
+            new Event("change", { bubbles: true })
+          );
+
+        }
+
+      });
+
+      menu.appendChild(button);
+
+    });
+
+    opened = control;
+
+    wrapper.classList.add("open");
+
+    trigger.setAttribute("aria-expanded", "true");
+
+    menu.hidden = false;
+
+    refreshIcons();
+    positionMenu(control);
+
+    const selected =
+      menu.querySelector(".selected:not(:disabled)") ||
+      menu.querySelector("button:not(:disabled)");
+
+    if (selected) {
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: "nearest" });
+    }
+
+  }
+
+  function enhanceSelect(select) {
+
+    if (controls.has(select)) return;
+
+    if (select.multiple || select.size > 1) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "pulse-select";
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "pulse-select-trigger";
+
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+
+    const accessibleLabel =
+      select.getAttribute("aria-label") ||
+      select.labels?.[0]?.textContent.trim() ||
+      "Sélectionner une option";
+
+    trigger.setAttribute("aria-label", accessibleLabel);
+
+    const value = document.createElement("span");
+    value.className = "pulse-select-value";
+
+    trigger.appendChild(value);
+
+    trigger.appendChild(
+      makeIcon("chevron-down", "pulse-select-arrow")
+    );
+
+    const menu = document.createElement("div");
+    menu.className = "pulse-select-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "listbox");
+    menu.setAttribute("aria-label", accessibleLabel);
+
+    select.insertAdjacentElement("afterend", wrapper);
+
+    wrapper.appendChild(trigger);
+
+    // Les menus des fenêtres modales restent
+    // à l'intérieur de leur fenêtre.
+
+    const host = select.closest("dialog") || document.body;
+
+    host.appendChild(menu);
+
+    const control = {
+      select, wrapper, trigger, value, menu
+    };
+
+    controls.set(select, control);
+
+    select.style.display = "none";
+
+    trigger.addEventListener("click", () => {
+      openMenu(control);
+    });
+
+    trigger.addEventListener("keydown", event => {
+
+      if (event.key === "ArrowDown" ||
+          event.key === "ArrowUp") {
+
+        event.preventDefault();
+        openMenu(control);
+
+      }
+
+    });
+
+    menu.addEventListener("keydown", event => {
+
+      const options = Array.from(
+        menu.querySelectorAll("button:not(:disabled)")
+      );
+
+      const index = options.indexOf(document.activeElement);
+
+      if (event.key === "ArrowDown") {
+
+        event.preventDefault();
+
+        options[(index + 1) % options.length]?.focus();
+
+      }
+
+      if (event.key === "ArrowUp") {
+
+        event.preventDefault();
+
+        options[
+          (index - 1 + options.length) % options.length
+        ]?.focus();
+
+      }
+
+      if (event.key === "Home") {
+        event.preventDefault();
+        options[0]?.focus();
+      }
+
+      if (event.key === "End") {
+        event.preventDefault();
+        options[options.length - 1]?.focus();
+      }
+
+      if (event.key === "Escape") {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        closeMenu(true);
+
+      }
+
+      if (event.key === "Tab") {
+        closeMenu(true);
+      }
+
+    });
+
+    select.addEventListener("change", () => {
+      syncControl(control);
+    });
+
+    select.addEventListener("input", () => {
+      syncControl(control);
+    });
+
+    syncControl(control);
+
+  }
+
+  function refreshSelects() {
+
+    let added = false;
+
+    document.querySelectorAll("select").forEach(select => {
+
+      if (!controls.has(select) &&
+          !select.multiple &&
+          select.size <= 1) {
+
+        enhanceSelect(select);
+        added = true;
+
+      }
+
+    });
+
+    controls.forEach((control, select) => {
+
+      if (!select.isConnected) {
+
+        if (opened === control) closeMenu();
+
+        control.menu.remove();
+        control.wrapper.remove();
+
+        controls.delete(select);
+
+      } else {
+
+        syncControl(control);
+
+        if (opened === control &&
+            !control.trigger.getClientRects().length) {
+          closeMenu();
+        }
+
+      }
+
+    });
+
+    if (added) refreshIcons();
+
+  }
+
+  document.addEventListener("pointerdown", event => {
+
+    if (!opened) return;
+
+    if (!opened.wrapper.contains(event.target) &&
+        !opened.menu.contains(event.target)) {
+
+      closeMenu();
+
+    }
+
+  });
+
+  window.addEventListener("resize", () => {
+    closeMenu();
+  });
+
+  document.addEventListener("scroll", event => {
+
+    if (opened && !opened.menu.contains(event.target)) {
+      closeMenu();
+    }
+
+  }, true);
+
+  document.addEventListener("reset", () => {
+    setTimeout(refreshSelects, 0);
+  });
+
+  refreshSelects();
+
+  // Synchronisation avec les valeurs modifiées
+  // automatiquement par PULSE.
+
+  setInterval(refreshSelects, 250);
+
+})();
+
+/* PULSE Focus - Ajout manuel de session */
+
+const focusSessionModal = $("#focusSessionModal");
+
+let focusSessionOwner = null;
+let editingFocusSession = null;
+
+function focusLocalTime(date) {
+
+  return String(date.getHours()).padStart(2, "0")
+    + ":" +
+    String(date.getMinutes()).padStart(2, "0");
+
+}
+
+function getManualSessionTimes() {
+
+  const date = $("#focusSessionDate").value;
+  const start = $("#focusSessionStart").value;
+  const end = $("#focusSessionEnd").value;
+
+  const original = data.sessions.find(
+    s => s.id === editingFocusSession
+  );
+
+  if (original) {
+
+    const oldEnd = new Date(original.date);
+
+    const oldStart = new Date(
+      original.startedAt ||
+      oldEnd.getTime() - original.seconds * 1000
+    );
+
+    if (
+      date === localISODate(oldEnd) &&
+      start === focusLocalTime(oldStart) &&
+      end === focusLocalTime(oldEnd)
+    ) {
+      return {
+        startDate: oldStart,
+        endDate: oldEnd,
+        seconds: original.seconds
+      };
+    }
+
+  }
+
+  const startDate = new Date(date + "T" + start);
+  const endDate = new Date(date + "T" + end);
+
+  const seconds = Math.round(
+    (endDate - startDate) / 1000
+  );
+
+  return { startDate, endDate, seconds };
+
+}
+
+  
+
+function updateManualSessionDuration() {
+
+  const { seconds, endDate } = getManualSessionTimes();
+
+  const valid = Number.isFinite(seconds)
+    && seconds > 0
+    && endDate.getTime() <= Date.now();
+
+  $("#focusSessionDuration").textContent = valid
+    ? formatFocusDuration(seconds)
+    : "—";
+
+  $("#focusSessionSave").disabled = !valid;
+
+}
+
+$("#focusAddSession").disabled = false;
+
+$("#focusAddSession").addEventListener("click", () => {
+
+  if (!currentUser || syncBlocked) return;
+
+  focusSessionOwner = currentUser.id;
+  editingFocusSession = null;
+
+  $("#focusSessionForm").reset();
+
+  const now = new Date();
+
+  const start = new Date(now);
+  start.setMinutes(Math.max(0, now.getMinutes() - 30));
+
+  $("#focusSessionTitle").textContent =
+    "Ajouter une session";
+
+  $("#focusSessionDate").value = localISODate(now);
+  $("#focusSessionDate").max = localISODate(now);
+
+  $("#focusSessionStart").value =
+    focusLocalTime(start);
+
+  $("#focusSessionEnd").value =
+    focusLocalTime(now);
+
+  updateManualSessionDuration();
+
+  if (!focusSessionModal.open) {
+    focusSessionModal.showModal();
+  }
+
+});
+
+$("#closeFocusSession").addEventListener("click", () => {
+
+  focusSessionModal.close();
+
+});
+
+[
+  "#focusSessionDate",
+  "#focusSessionStart",
+  "#focusSessionEnd"
+].forEach(selector => {
+
+  $(selector).addEventListener(
+    "input", updateManualSessionDuration
+  );
+
+});
+
+$("#focusSessionForm").addEventListener("submit", e => {
+
+  e.preventDefault();
+
+  if (!currentUser || syncBlocked) return;
+
+  if (currentUser.id !== focusSessionOwner) {
+    focusSessionModal.close();
+    return;
+  }
+
+  const label = $("#focusSessionLabel").value.trim();
+
+  const { startDate, endDate, seconds } =
+    getManualSessionTimes();
+
+  if (!label) {
+    toast("Indique le nom de ton activité.");
+    return;
+  }
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    toast("Vérifie les horaires de ta session.");
+    return;
+  }
+
+  if (endDate.getTime() > Date.now()) {
+    toast("La session ne peut pas être dans le futur.");
+    return;
+  }
+
+  if (editingFocusSession) {
+
+  const session = data.sessions.find(
+    s => s.id === editingFocusSession
+  );
+
+  if (!session) return;
+
+  session.label = label;
+  session.category = $("#focusSessionCategory").value;
+
+  session.seconds = seconds;
+session.date = endDate.toISOString();
+session.startedAt = startDate.toISOString();
+session.source = "manual";
+
+} else {
+
+  data.sessions.push({
+    id: id(),
+    label,
+    category: $("#focusSessionCategory").value,
+    seconds,
+    date: endDate.toISOString(),
+    startedAt: startDate.toISOString(),
+    source: "manual"
+  });
+
+}
+
+editingFocusSession = null;
+
+  focusSessionModal.close();
+
+  save();
+
+  toast("Session ajoutée avec succès.");
+
+});
+
+/* PULSE Focus - Modification des sessions */
+
+$("#timeList").addEventListener("click", e => {
+
+  const button = e.target.closest("[data-edit-session]");
+
+  if (!button || !currentUser || syncBlocked) return;
+
+  const session = data.sessions.find(
+    s => String(s.id) === button.dataset.editSession
+  );
+
+  if (!session) return;
+
+  editingFocusSession = session.id;
+  focusSessionOwner = currentUser.id;
+
+  const end = new Date(session.date);
+
+  const start = new Date(
+    session.startedAt ||
+    end.getTime() - session.seconds * 1000
+  );
+
+  $("#focusSessionTitle").textContent =
+    "Modifier la session";
+
+  $("#focusSessionLabel").value = session.label || "";
+
+  $("#focusSessionCategory").value =
+    session.category || "Autre";
+
+  $("#focusSessionDate").value = localISODate(end);
+  $("#focusSessionDate").max = localISODate(new Date());
+
+  $("#focusSessionStart").value = focusLocalTime(start);
+  $("#focusSessionEnd").value = focusLocalTime(end);
+
+  const manual = session.source === "manual";
+
+  $("#focusSessionDate").readOnly = false;
+$("#focusSessionStart").readOnly = false;
+$("#focusSessionEnd").readOnly = false;
+
+  if (manual) {
+    updateManualSessionDuration();
+  } else {
+    $("#focusSessionDuration").textContent =
+      formatFocusDuration(session.seconds);
+
+    $("#focusSessionSave").disabled = false;
+  }
+
+  focusSessionModal.showModal();
+
+});
+
+focusSessionModal.addEventListener("close", () => {
+
+  editingFocusSession = null;
+
+  $("#focusSessionDate").readOnly = false;
+  $("#focusSessionStart").readOnly = false;
+  $("#focusSessionEnd").readOnly = false;
+
+});
+
+/* PULSE Focus - Sélecteurs Premium */
+
+(() => {
+
+  const modal = $("#focusSessionModal");
+
+  const fields = [
+    ["focusSessionDate", "calendar-days", "Date de la session"],
+    ["focusSessionStart", "clock", "Heure de début"],
+    ["focusSessionEnd", "clock", "Heure de fin"]
+  ];
+
+  const buttons = {};
+
+  const dateHome = pulseDatePicker.parentElement;
+  const timeHome = pulseTimePicker.parentElement;
+
+  let focusDateActive = false;
+
+  function refreshFocusPickers() {
+
+    fields.forEach(([id]) => {
+
+      const input = document.getElementById(id);
+
+      buttons[id].querySelector("span").textContent =
+        input.type === "date" && input.value
+          ? new Date(input.value + "T12:00:00")
+              .toLocaleDateString("fr-FR")
+          : input.value || "Choisir";
+
+    });
+
+  }
+
+  fields.forEach(([id, icon, title]) => {
+
+    const input = document.getElementById(id);
+
+    input.hidden = true;
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.id = id + "Trigger";
+    button.className = "pulse-picker-trigger";
+    button.setAttribute("aria-label", title);
+
+    button.innerHTML =
+      `<span>Choisir</span><i data-lucide="${icon}"></i>`;
+
+    input.after(button);
+
+    buttons[id] = button;
+
+    button.addEventListener("click", () => {
+
+      pulseDatePicker.hidden = true;
+      pulseTimePicker.hidden = true;
+
+      if (id === "focusSessionDate") {
+
+        focusDateActive = true;
+
+        modal.appendChild(pulseDatePicker);
+
+        pickerDate = input.value
+          ? new Date(input.value + "T12:00:00")
+          : new Date();
+
+        renderFocusCalendar();
+
+        pulseDatePicker.hidden = false;
+
+        pulseDatePicker.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth"
+        });
+
+      } else {
+
+        focusDateActive = false;
+
+        modal.appendChild(pulseTimePicker);
+
+        openPulseTimePicker(id, button.id, title);
+
+      }
+
+    });
+
+  });
+
+  function renderFocusCalendar() {
+
+    renderPulseDatePicker();
+
+    const days = $("#pickerDays");
+    const input = $("#focusSessionDate");
+
+    const year = pickerDate.getFullYear();
+    const month = pickerDate.getMonth();
+
+    days.querySelectorAll("button").forEach(old => {
+
+      const button = old.cloneNode(true);
+      const date = new Date(
+        year, month, Number(button.textContent), 12
+      );
+
+      const value = localISODate(date);
+
+      button.classList.toggle(
+        "selected", value === input.value
+      );
+
+      button.disabled = value > localISODate(new Date());
+
+      button.addEventListener("click", () => {
+
+        input.value = value;
+
+        pulseDatePicker.hidden = true;
+        focusDateActive = false;
+
+        refreshFocusPickers();
+        updateManualSessionDuration();
+
+        buttons.focusSessionDate.focus();
+
+      });
+
+      old.replaceWith(button);
+
+    });
+
+  }
+
+  ["pickerPrev", "pickerNext"].forEach(id => {
+
+    document.getElementById(id).addEventListener(
+      "click", () => {
+
+        if (modal.open && focusDateActive) {
+          renderFocusCalendar();
+        }
+
+      }
+    );
+
+  });
+
+  $("#pickerToday").addEventListener("click", e => {
+
+    if (!modal.open || !focusDateActive) return;
+
+    e.stopImmediatePropagation();
+
+    $("#focusSessionDate").value =
+      localISODate(new Date());
+
+    pulseDatePicker.hidden = true;
+    focusDateActive = false;
+
+    refreshFocusPickers();
+    updateManualSessionDuration();
+
+  }, true);
+
+  $("#closeDatePicker").addEventListener("click", e => {
+
+    if (!modal.open || !focusDateActive) return;
+
+    e.stopImmediatePropagation();
+
+    pulseDatePicker.hidden = true;
+    focusDateActive = false;
+
+    buttons.focusSessionDate.focus();
+
+  }, true);
+
+  $("#confirmTimePicker").addEventListener("click", () => {
+
+    if (!modal.open) return;
+
+    refreshFocusPickers();
+    updateManualSessionDuration();
+
+  });
+
+  new MutationObserver(() => {
+
+    if (modal.open) {
+
+      refreshFocusPickers();
+
+    } else {
+
+      focusDateActive = false;
+
+      pulseDatePicker.hidden = true;
+      pulseTimePicker.hidden = true;
+
+      dateHome.appendChild(pulseDatePicker);
+      timeHome.appendChild(pulseTimePicker);
+
+    }
+
+  }).observe(modal, {
+    attributes: true,
+    attributeFilter: ["open"]
+  });
+
+  refreshFocusPickers();
+
+  if (window.lucide) lucide.createIcons();
+
+})();
+
+/* ========================================
+   PULSE FOCUS - VERSION COMPLETE
+======================================== */
+
+(() => {
+
+  let focusMode = "stopwatch";
+  let focusChart = null;
+  let chartSignature = "";
+  let goalOwner = null;
+
+  const startButton = $("#timerStart");
+  const pauseButton = $("#timerPause");
+  const stopButton = $("#timerStop");
+
+  const stopwatchMode = $("#focusStopwatchMode");
+  const pomodoroMode = $("#focusPomodoroMode");
+
+  /* PARAMETRES POMODORO */
+
+  const settings = document.createElement("div");
+
+  settings.className = "focus-pomodoro-settings";
+  settings.hidden = true;
+
+  settings.innerHTML = `
+    <label>
+      Concentration (min)
+      <input type="number" id="focusWorkMinutes"
+             min="1" max="180" value="25">
+    </label>
+
+    <label>
+      Pause (min)
+      <input type="number" id="focusBreakMinutes"
+             min="1" max="60" value="5">
+    </label>
+  `;
+
+  $(".focus-modes").after(settings);
+
+  const phase = document.createElement("p");
+
+  phase.className = "focus-pomodoro-phase";
+  phase.hidden = true;
+
+  settings.after(phase);
+
+  pomodoroMode.disabled = false;
+
+  function setFocusMode(mode) {
+
+    focusMode = mode;
+
+    stopwatchMode.classList.toggle(
+      "active", mode === "stopwatch"
+    );
+
+    pomodoroMode.classList.toggle(
+      "active", mode === "pomodoro"
+    );
+
+    settings.hidden = mode !== "pomodoro";
+    phase.hidden = mode !== "pomodoro";
+
+  }
+
+  stopwatchMode.addEventListener("click", () => {
+
+    if (data.timer) return;
+
+    setFocusMode("stopwatch");
+    renderTimer();
+
+  });
+
+  pomodoroMode.addEventListener("click", () => {
+
+    if (data.timer) return;
+
+    setFocusMode("pomodoro");
+    renderTimer();
+
+  });
+
+  function workMinutes() {
+
+    return Math.max(1, Math.min(
+      180,
+      Math.round(Number($("#focusWorkMinutes").value) || 25)
+    ));
+
+  }
+
+  function breakMinutes() {
+
+    return Math.max(1, Math.min(
+      60,
+      Math.round(Number($("#focusBreakMinutes").value) || 5)
+    ));
+
+  }
+
+  settings.addEventListener("input", () => {
+
+    if (!data.timer) renderTimer();
+
+  });
+
+  /* OBJECTIF QUOTIDIEN */
+
+  const goalModal = document.createElement("dialog");
+
+  goalModal.id = "focusGoalModal";
+  goalModal.className = "panel event-modal";
+
+  goalModal.innerHTML = `
+    <button type="button"
+            class="event-modal-close"
+            id="closeFocusGoal"
+            aria-label="Fermer">
+      <i data-lucide="x"></i>
+    </button>
+
+    <p class="eyebrow">PULSE FOCUS</p>
+
+    <h2>Mon objectif quotidien</h2>
+
+    <p class="muted">
+      Définis ton temps de travail idéal chaque jour.
+    </p>
+
+    <form id="focusGoalForm">
+
+      <label>
+        Objectif en minutes
+        <input type="number"
+               id="focusGoalMinutes"
+               min="1"
+               max="1440"
+               value="120"
+               required>
+      </label>
+
+      <button type="submit" class="primary-btn">
+        Enregistrer mon objectif
+      </button>
+
+    </form>
+  `;
+
+  document.body.appendChild(goalModal);
+
+  $("#focusEditGoal").disabled = false;
+
+  function getGoalMinutes() {
+
+    return Math.max(1, Math.min(
+      1440, Number(data.focusGoalMinutes) || 120
+    ));
+
+  }
+
+  $("#focusEditGoal").addEventListener("click", () => {
+
+    if (!currentUser || syncBlocked) return;
+
+    goalOwner = currentUser.id;
+
+    $("#focusGoalMinutes").value = getGoalMinutes();
+
+    goalModal.showModal();
+
+  });
+
+  $("#closeFocusGoal").addEventListener("click", () => {
+
+    goalModal.close();
+
+  });
+
+  $("#focusGoalForm").addEventListener("submit", e => {
+
+    e.preventDefault();
+
+    if (!currentUser || syncBlocked ||
+        currentUser.id !== goalOwner) return;
+
+    data.focusGoalMinutes = Math.max(1, Math.min(
+      1440,
+      Math.round(Number($("#focusGoalMinutes").value) || 120)
+    ));
+
+    goalModal.close();
+
+    save();
+
+    toast("Objectif quotidien enregistré.");
+
+  });
+
+  /* STATISTIQUES */
+
+  function renderFocusStatistics() {
+
+    const now = new Date();
+    const today = localISODate(now);
+
+    const monday = new Date(now);
+
+    monday.setHours(0, 0, 0, 0);
+
+    monday.setDate(
+      monday.getDate() -
+      (monday.getDay() + 6) % 7
+    );
+
+    const days = Array.from({ length: 7 }, (_, i) => {
+
+      const date = new Date(monday);
+
+      date.setDate(date.getDate() + i);
+
+      return {
+        date: localISODate(date),
+        seconds: 0
+      };
+
+    });
+
+    let todaySeconds = 0;
+
+    const sessions = currentUser
+      ? data.sessions || []
+      : [];
+
+    sessions.forEach(session => {
+
+      const date = new Date(session.date);
+
+      if (!Number.isFinite(date.getTime())) return;
+
+      const key = localISODate(date);
+
+      const seconds = Math.max(
+        0, Number(session.seconds) || 0
+      );
+
+      if (key === today) {
+        todaySeconds += seconds;
+      }
+
+      const day = days.find(d => d.date === key);
+
+      if (day) day.seconds += seconds;
+
+    });
+
+    const weekSeconds = days.reduce(
+      (sum, day) => sum + day.seconds, 0
+    );
+
+    $("#focusToday").textContent =
+      formatFocusDuration(todaySeconds);
+
+    $("#focusWeek").textContent =
+      formatFocusDuration(weekSeconds);
+
+    $("#focusSessions").textContent =
+      sessions.length;
+
+    $("#focusWeekTotal").textContent =
+      "Temps total : " + formatFocusDuration(weekSeconds);
+
+    /* Progression de l'objectif */
+
+    const target = getGoalMinutes() * 60;
+
+    const percent = Math.min(
+      100, todaySeconds / target * 100
+    );
+
+    $("#focusGoalCurrent").textContent =
+      formatFocusDuration(todaySeconds);
+
+    $("#focusGoalTarget").textContent =
+      "/ " + formatFocusDuration(target);
+
+    $("#focusGoalProgress").style.width =
+      percent + "%";
+
+    $("#focusGoalMessage").textContent =
+      todaySeconds >= target
+        ? "Objectif atteint ! Excellent travail."
+        : todaySeconds === 0
+          ? "Commence ta première session."
+          : "Encore " +
+            formatFocusDuration(target - todaySeconds) +
+            " pour atteindre ton objectif.";
+
+    renderFocusChart(days, today);
+
+  }
+
+  /* GRAPHIQUE HEBDOMADAIRE */
+
+  function renderFocusChart(days, today) {
+
+    if (!window.Chart) return;
+
+    const canvas = $("#focusWeekChart");
+
+    if (!canvas.getClientRects().length) return;
+
+    const signature = JSON.stringify([days, today]);
+
+    if (focusChart && signature === chartSignature) {
+      return;
+    }
+
+    chartSignature = signature;
+
+    const values = days.map(
+      day => day.seconds / 60
+    );
+
+    const colors = days.map(
+      day => day.date === today
+        ? "#60a5fa"
+        : "#2563eb"
+    );
+
+    if (focusChart) {
+
+      focusChart.data.datasets[0].data = values;
+      focusChart.data.datasets[0].backgroundColor = colors;
+
+      focusChart.update();
+
+      return;
+
+    }
+
+    focusChart = new Chart(canvas, {
+
+      type: "bar",
+
+      data: {
+
+        labels: [
+          "Lun", "Mar", "Mer", "Jeu",
+          "Ven", "Sam", "Dim"
+        ],
+
+        datasets: [{
+          label: "Temps de travail",
+          data: values,
+          backgroundColor: colors,
+          borderRadius: 7,
+          borderSkipped: false,
+          maxBarThickness: 34
+        }]
+
+      },
+
+      options: {
+
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+
+          legend: {
+            display: false
+          },
+
+          tooltip: {
+
+            displayColors: false,
+
+            callbacks: {
+
+              label: context =>
+                formatFocusDuration(
+                  Math.round(context.raw * 60)
+                )
+
+            }
+
+          }
+
+        },
+
+        scales: {
+
+          x: {
+
+            grid: {
+              display: false
+            },
+
+            ticks: {
+              color: "#94a3b8"
+            }
+
+          },
+
+          y: {
+
+            beginAtZero: true,
+
+            suggestedMax: 60,
+
+            grid: {
+              color: "#24344c"
+            },
+
+            ticks: {
+
+              color: "#94a3b8",
+
+              callback: value =>
+                value >= 60
+                  ? Number((value / 60).toFixed(1)) + " h"
+                  : value + " min"
+
+            }
+
+          }
+
+        }
+
+      }
+
+    });
+
+  }
+
+  /* MOTEUR POMODORO */
+
+  function finishPomodoroPhase() {
+
+    const timer = data.timer;
+
+    if (!timer || !currentUser || syncBlocked) return;
+
+    if (timer.phase === "work") {
+
+      const finishedAt = timer.started +
+        Math.max(0, timer.targetMs - (timer.elapsed || 0));
+
+      data.sessions.push({
+
+        id: id(),
+
+        label: timer.label || "Pomodoro",
+
+        category: timer.category || "Autre",
+
+        seconds: Math.round(timer.targetMs / 1000),
+
+        date: new Date(finishedAt).toISOString(),
+
+        source: "pomodoro"
+
+      });
+
+      data.timer = {
+
+        ...timer,
+
+        phase: "break",
+
+        started: Date.now(),
+
+        elapsed: 0,
+
+        paused: true,
+
+        targetMs: timer.breakMs
+
+      };
+
+      save();
+
+      toast("Concentration terminée ! Prends une pause.");
+
+    } else {
+
+      data.timer = null;
+
+      clearInterval(timerInterval);
+      timerInterval = null;
+
+      save();
+
+      toast("Pause terminée ! Prêt pour une nouvelle session.");
+
+    }
+
+  }
+
+  /* INTERCEPTION DES COMMANDES POMODORO */
+
+  startButton.addEventListener("click", e => {
+
+    if (focusMode !== "pomodoro") return;
+
+    e.stopImmediatePropagation();
+
+    if (!currentUser || syncBlocked || data.timer) return;
+
+    const work = workMinutes();
+    const rest = breakMinutes();
+
+    $("#focusWorkMinutes").value = work;
+    $("#focusBreakMinutes").value = rest;
+
+    data.timer = {
+
+      mode: "pomodoro",
+
+      phase: "work",
+
+      started: Date.now(),
+
+      elapsed: 0,
+
+      paused: false,
+
+      targetMs: work * 60000,
+
+      workMs: work * 60000,
+
+      breakMs: rest * 60000,
+
+      label: $("#timerLabel").value.trim() || "Pomodoro",
+
+      category: $("#focusCategory").value
+
+    };
+
+    clearInterval(timerInterval);
+
+    timerInterval = setInterval(renderTimer, 1000);
+
+    save();
+
+  }, true);
+
+  stopButton.addEventListener("click", e => {
+
+    if (data.timer?.mode !== "pomodoro") return;
+
+    e.stopImmediatePropagation();
+
+    if (!currentUser || syncBlocked) return;
+
+    const timer = data.timer;
+
+    const seconds = Math.floor(
+      Math.min(getFocusElapsed(), timer.targetMs) / 1000
+    );
+
+    if (timer.phase === "work" && seconds > 0) {
+
+      data.sessions.push({
+
+        id: id(),
+
+        label: timer.label,
+
+        category: timer.category,
+
+        seconds,
+
+        date: new Date().toISOString(),
+
+        source: "pomodoro"
+
+      });
+
+    }
+
+    data.timer = null;
+
+    clearInterval(timerInterval);
+    timerInterval = null;
+
+    save();
+
+    toast("Pomodoro terminé.");
+
+  }, true);
+
+  /* EXTENSION DU CHRONOMETRE EXISTANT */
+
+  const originalRenderTimer = renderTimer;
+
+  renderTimer = function () {
+
+    originalRenderTimer();
+
+    const timer = data.timer;
+    const active = !!timer;
+
+    const blocked = !currentUser || syncBlocked;
+
+    stopwatchMode.disabled = active || blocked;
+    pomodoroMode.disabled = active || blocked;
+
+    $("#focusEditGoal").disabled = blocked;
+
+    $("#focusWorkMinutes").disabled = active;
+    $("#focusBreakMinutes").disabled = active;
+
+    if (active) {
+
+      setFocusMode(
+        timer.mode === "pomodoro"
+          ? "pomodoro"
+          : "stopwatch"
+      );
+
+    }
+
+    const ring = $("#focusTimerRing");
+
+    ring.classList.toggle(
+      "pomodoro-break",
+      timer?.mode === "pomodoro" &&
+      timer.phase === "break"
+    );
+
+    if (focusMode !== "pomodoro") return;
+
+    if (!active) {
+
+      $("#timerDisplay").textContent =
+        duration(workMinutes() * 60000);
+
+      $("#timerStatus").textContent =
+        "Prêt à te concentrer";
+
+      phase.textContent =
+        workMinutes() + " min de concentration · " +
+        breakMinutes() + " min de pause";
+
+      ring.style.setProperty(
+        "--focus-progress", "0deg"
+      );
+
+      return;
+
+    }
+
+    const elapsed = getFocusElapsed();
+
+    const remaining = Math.max(
+      0, timer.targetMs - elapsed
+    );
+
+    $("#timerDisplay").textContent =
+      duration(Math.ceil(remaining / 1000) * 1000);
+
+    const resting = timer.phase === "break";
+
+    phase.textContent = resting
+      ? "TEMPS DE PAUSE"
+      : "SESSION DE CONCENTRATION";
+
+    $("#timerStatus").textContent =
+      timer.paused
+        ? resting
+          ? "Pause prête — clique sur Reprendre"
+          : "Session en pause"
+        : resting
+          ? "Profite de ta pause"
+          : "Reste concentré";
+
+    ring.style.setProperty(
+
+      "--focus-progress",
+
+      Math.min(360, elapsed / timer.targetMs * 360) +
+      "deg"
+
+    );
+
+    if (remaining <= 0 && !timer.paused && !blocked) {
+
+      finishPomodoroPhase();
+
+    }
+
+  };
+
+  /* ACTUALISATION AUTOMATIQUE */
+
+  const originalRenderSessions = renderSessions;
+
+  renderSessions = function () {
+
+    originalRenderSessions();
+
+    renderFocusStatistics();
+
+  };
+
+  setInterval(() => {
+
+    if (!currentUser) {
+
+      setFocusMode("stopwatch");
+
+      if (goalModal.open) goalModal.close();
+
+    }
+
+    renderFocusStatistics();
+
+  }, 2000);
+
+  if (window.lucide) lucide.createIcons();
+
+  renderTimer();
+  renderFocusStatistics();
+
+})();
