@@ -1,4 +1,4 @@
-const CACHE = "pulse-cache-v8";
+const CACHE = "pulse-cache-v9";
 
 const ASSETS = [
   "./",
