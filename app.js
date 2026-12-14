@@ -1366,7 +1366,129 @@ $("#dashBalance").className =
 });
 }
 
-function renderGoals(){$("#dashGoals").textContent=data.goals.length;$("#goalList").classList.toggle("empty-state",!data.goals.length);$("#goalList").innerHTML=data.goals.length?data.goals.map(g=>`<div class="data-row"><div class="data-row-main"><b>${escapeHTML(g.title)}</b><small>Objectif personnel</small></div><button class="delete-btn" data-del-goal="${g.id}">×</button></div>`).join(""):"Aucun objectif pour le moment.";$$("[data-del-goal]").forEach(b=>b.onclick=()=>pulseDelete("goals",b.dataset.delGoal,"cet objectif"))}
+function renderGoals() {
+
+  const progress = g => Math.max(0,
+    Math.min(100, Number(g.progress) || 0));
+
+  const active = data.goals.filter(g => progress(g) < 100);
+  const completed = data.goals.filter(g => progress(g) >= 100);
+
+  $("#dashGoals").textContent = active.length;
+  $("#goalsActive").textContent = active.length;
+  $("#goalsCompleted").textContent = completed.length;
+
+  const colors = {
+    Personnel: "#a78bfa",
+    Finances: "#22c55e",
+    Études: "#3b82f6",
+    Sport: "#f97316",
+    Projet: "#06b6d4",
+    Autre: "#94a3b8"
+  };
+
+  function card(g) {
+
+    const p = progress(g);
+    const category = g.category || "Personnel";
+    const color = colors[category] || colors.Autre;
+    const gid = escapeHTML(g.id);
+
+    return `
+      <div class="goal-card" style="--goal-color:${color}">
+
+        <div class="goal-card-header">
+          <span class="goal-category">
+            ${escapeHTML(category)}
+          </span>
+
+          <button type="button" class="delete-btn"
+            data-del-goal="${gid}">×</button>
+        </div>
+
+        <h3>${escapeHTML(g.title)}</h3>
+
+        <div class="goal-meta">
+          <span>Priorité : ${escapeHTML(g.priority || "Normale")}</span>
+          <span>${escapeHTML(g.deadline || "Sans échéance")}</span>
+        </div>
+
+        <div class="goal-progress-label">
+          <span>Progression</span>
+          <strong>${p}%</strong>
+        </div>
+
+        <div class="goal-progress-track">
+          <div style="width:${p}%"></div>
+        </div>
+
+        <div class="goal-actions">
+          <button data-goal-step="-10" data-gid="${gid}">
+            − 10%
+          </button>
+
+          <button data-goal-step="10" data-gid="${gid}">
+            + 10%
+          </button>
+
+          <button data-goal-finish="${gid}">
+            ${p === 100 ? "Réouvrir" : "✓ Terminer"}
+          </button>
+        </div>
+
+      </div>
+    `;
+  }
+
+  $("#goalList").classList.remove("empty-state");
+
+  $("#goalList").innerHTML = active.length
+    ? active.map(card).join("")
+    : '<p class="muted">Aucun objectif en cours.</p>';
+
+  $("#completedGoalList").innerHTML = completed.length
+    ? completed.map(card).join("")
+    : '<p class="muted">Aucun objectif terminé.</p>';
+
+  $$("[data-del-goal]").forEach(b => {
+    b.onclick = () => pulseDelete(
+      "goals", b.dataset.delGoal, "cet objectif"
+    );
+  });
+
+  $$("[data-goal-step]").forEach(b => {
+    b.onclick = () => {
+      const g = data.goals.find(
+        item => item.id === b.dataset.gid
+      );
+
+      if (!g) return;
+
+      g.progress = Math.max(0, Math.min(100,
+        progress(g) + Number(b.dataset.goalStep)
+      ));
+
+      save();
+    };
+  });
+
+  $$("[data-goal-finish]").forEach(b => {
+    b.onclick = () => {
+      const g = data.goals.find(
+        item => item.id === b.dataset.goalFinish
+      );
+
+      if (!g) return;
+
+      g.progress = progress(g) === 100 ? 0 : 100;
+
+      save();
+      toast(g.progress === 100
+        ? "Bravo ! Objectif atteint."
+        : "Objectif réouvert.");
+    };
+  });
+}
 function renderNotes(){$("#noteList").classList.toggle("empty-state",!data.notes.length);$("#noteList").innerHTML=data.notes.length?[...data.notes].reverse().map(n=>`<div class="note-card"><div class="panel-heading"><b>${escapeHTML(n.title)}</b><button class="delete-btn" data-del-note="${n.id}">×</button></div><p>${escapeHTML(n.content)}</p><small class="muted">${new Date(n.date).toLocaleDateString("fr-FR")}</small></div>`).join(""):"Aucune note enregistrée.";$$("[data-del-note]").forEach(b=>b.onclick=()=>pulseDelete("notes",b.dataset.delNote,"cette note"))}
 function renderStats(){const seconds=data.sessions.reduce((a,s)=>a+s.seconds,0);$("#statSessions").textContent=data.sessions.length;$("#statHours").textContent=(seconds/3600).toFixed(1).replace(".",",")+" h";$("#statDone").textContent=data.tasks.filter(t=>t.done).length;$("#statNotes").textContent=data.notes.length}
 function renderAll() {
@@ -1561,10 +1683,48 @@ $("#financeForm").addEventListener("submit", e => {
 toast("Opération ajoutée.");
 });
 
-$("#goalForm").addEventListener("submit",e=>{e.preventDefault();data.goals.push({id:id(),title:$("#goalTitle").value.trim()});$("#goalTitle").value="";save();toast("Objectif créé.")});
+// PULSE - Fenêtre de création des objectifs
+
+$("#openGoalForm").addEventListener("click", () => {
+  if (!currentUser || syncBlocked) return;
+  $("#goalCreateDialog").showModal();
+});
+
+$("#closeGoalForm").addEventListener("click", () => {
+  $("#goalCreateDialog").close();
+});
+
+$("#goalForm").addEventListener("submit", e => {
+
+  e.preventDefault();
+  if (!currentUser || syncBlocked) return;
+
+  const title = $("#goalTitle").value.trim();
+
+  if (!title) return;
+
+  data.goals.push({
+    id: id(),
+    title: title,
+    category: $("#goalCategory").value,
+    deadline: $("#goalDeadline").value,
+    priority: $("#goalPriority").value,
+    progress: 0,
+    createdAt: new Date().toISOString()
+  });
+
+  e.target.reset();
+
+$("#goalCreateDialog").close();
+
+save();
+  toast("Objectif créé.");
+
+});
 $("#noteForm").addEventListener("submit",e=>{e.preventDefault();data.notes.push({id:id(),title:$("#noteTitle").value.trim(),content:$("#noteContent").value.trim(),date:new Date().toISOString()});$("#noteTitle").value="";$("#noteContent").value="";save();toast("Note enregistrée.")});
 $("#saveSettings").addEventListener("click", () => {
   if (!currentUser || syncBlocked) return;
+  
 
   data.name = $("#settingsName").value.trim();
   data.lastName = $("#settingsLastName").value.trim();
@@ -9988,9 +10148,11 @@ document.addEventListener("click", () => {
   });
 });
 
-// PULSE AI - VOICE DICTATION
+
+ // PULSE AI - VOICE DICTATION V2
 
 (() => {
+
   const mic = document.getElementById("pulseAiMic");
   const input = document.getElementById("pulseAiInput");
   const form = document.getElementById("pulseAiForm");
@@ -10007,73 +10169,134 @@ document.addEventListener("click", () => {
     return;
   }
 
-  const recognition = new SpeechRecognition();
+  let recognition = null;
 
-  recognition.lang = "fr-FR";
-  recognition.continuous = false;
-  recognition.interimResults = true;
+  function resetMic(session) {
 
-  let listening = false;
-  let previousText = "";
-  let acceptResults = false;
+    if (recognition !== session) return;
 
-  function resetMic() {
-    listening = false;
-    acceptResults = false;
+    recognition = null;
+
     mic.classList.remove("listening");
     mic.setAttribute("aria-pressed", "false");
     mic.title = "Dictée vocale";
+
   }
 
-  mic.addEventListener("click", () => {
-    if (listening) {
-      recognition.stop();
+  mic.addEventListener("click", event => {
+
+    event.preventDefault();
+
+    if (recognition) {
+
+      const session = recognition;
+
+      try {
+        session.stop();
+      } catch (error) {
+        resetMic(session);
+      }
+
       return;
     }
 
-    previousText = input.value.trim();
+    const session = new SpeechRecognition();
 
-    try {
-      recognition.start();
-      listening = true;
-      acceptResults = true;
+    recognition = session;
+
+    const previousText = input.value.trim();
+
+    session.lang = "fr-FR";
+    session.continuous = false;
+    session.interimResults = true;
+    session.maxAlternatives = 1;
+
+    session.onstart = () => {
+
+      if (recognition !== session) return;
+
       mic.classList.add("listening");
       mic.setAttribute("aria-pressed", "true");
       mic.title = "Arrêter la dictée";
+
+    };
+
+    session.onresult = event => {
+
+      if (recognition !== session) return;
+
+      let transcript = "";
+
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+
+      input.value = (previousText + " " + transcript)
+        .trim()
+        .slice(0, 500);
+
+      input.dispatchEvent(
+        new Event("input", { bubbles: true })
+      );
+
+    };
+
+    session.onend = () => {
+      resetMic(session);
+    };
+
+    session.onerror = event => {
+
+      if (recognition !== session) return;
+
+      resetMic(session);
+
+      if (
+        event.error !== "aborted" &&
+        event.error !== "no-speech"
+      ) {
+        console.error("PULSE AI Vocal :", event.error);
+        toast("Micro indisponible : " + event.error);
+      }
+
+    };
+
+    try {
+
+      session.start();
+
     } catch (error) {
-      resetMic();
-      console.error(error);
+
+      resetMic(session);
+      console.error("PULSE AI Vocal :", error);
+      toast("Impossible de démarrer le micro.");
+
     }
+
   });
 
-  recognition.onresult = event => {
-    if (!acceptResults) return;
+  function stopDictation() {
 
-    let transcript = "";
+    if (!recognition) return;
 
-    for (let i = 0; i < event.results.length; i++) {
-      transcript += event.results[i][0].transcript;
+    const session = recognition;
+
+    resetMic(session);
+
+    try {
+      session.abort();
+    } catch (error) {
+      console.error(error);
     }
 
-    input.value = (previousText + " " + transcript)
-      .trim()
-      .slice(0, 500);
-  };
+  }
 
-  recognition.onend = resetMic;
+  form.addEventListener("submit", stopDictation, true);
 
-  recognition.onerror = event => {
-    resetMic();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopDictation();
+  });
 
-    if (event.error !== "aborted") {
-      alert("Dictée vocale indisponible : " + event.error);
-    }
-  };
+  window.addEventListener("pagehide", stopDictation);
 
-  form.addEventListener("submit", () => {
-    if (listening) {
-      acceptResults = false;
-      recognition.abort();
-    }
-  }, true);
 })();
