@@ -10453,3 +10453,121 @@ body::before {
 .goal-actions button:last-child {
   color: var(--goal-color);
 }
+
+
+/* =========================================
+   PULSE AI - VOICE RECORDER V3
+========================================= */
+
+.pulse-voice-panel[hidden],
+#pulseAiForm[hidden] {
+  display: none !important;
+}
+
+.pulse-voice-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 22px;
+  animation: pulseVoiceAppear 0.25s ease;
+}
+
+.pulse-voice-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#pulseVoiceWave {
+  display: block;
+  width: 100%;
+  height: 42px;
+}
+
+.pulse-voice-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #a78bfa;
+  padding: 4px 2px 0;
+}
+
+#pulseVoiceTimer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.pulse-voice-cancel,
+.pulse-voice-confirm {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.pulse-voice-cancel {
+  background: rgba(148, 163, 184, 0.12);
+  color: inherit;
+}
+
+.pulse-voice-confirm {
+  background: linear-gradient(
+    135deg, #8b5cf6, #6366f1
+  );
+  color: white;
+  box-shadow: 0 4px 16px
+    rgba(139, 92, 246, 0.3);
+}
+
+.pulse-voice-cancel:active,
+.pulse-voice-confirm:active {
+  transform: scale(0.9);
+}
+
+.pulse-voice-panel button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.pulse-voice-panel button svg {
+  width: 21px;
+  height: 21px;
+}
+
+@keyframes pulseVoiceAppear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .pulse-voice-panel {
+    padding: 10px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+
+  .pulse-voice-cancel,
+  .pulse-voice-confirm {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+  }
+}

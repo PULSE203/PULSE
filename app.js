@@ -10149,161 +10149,544 @@ document.addEventListener("click", () => {
 });
 
 
- // PULSE AI - VOICE DICTATION V2
+ 
+// =========================================
+// PULSE AI - VOICE RECORDER V3
+// =========================================
 
 (() => {
 
   const mic = document.getElementById("pulseAiMic");
   const input = document.getElementById("pulseAiInput");
   const form = document.getElementById("pulseAiForm");
+  const panel = document.getElementById("pulseVoicePanel");
+  const cancel = document.getElementById("pulseVoiceCancel");
+  const confirm = document.getElementById("pulseVoiceConfirm");
+  const canvas = document.getElementById("pulseVoiceWave");
+  const timer = document.getElementById("pulseVoiceTimer");
+  const status = document.getElementById("pulseVoiceStatus");
+  const page = document.getElementById("page-ai");
 
-  if (!mic || !input || !form) return;
+  if (!mic || !input || !form || !panel ||
+      !cancel || !confirm || !canvas ||
+      !timer || !status || !page) return;
 
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+  const ctx = canvas.getContext("2d");
 
-  if (!SpeechRecognition) {
-    mic.disabled = true;
-    mic.title = "Dictée vocale non compatible";
-    return;
+  let active = null;
+
+  function releaseAudio(s) {
+
+    clearInterval(s.clock);
+    cancelAnimationFrame(s.animation);
+
+    if (s.stream) {
+      s.stream.getTracks().forEach(track => track.stop());
+    }
+
+    if (s.audioContext) {
+      s.audioContext.close().catch(() => {});
+    }
+
   }
 
-  let recognition = null;
+  function reset(s) {
 
-  function resetMic(session) {
+    releaseAudio(s);
 
-    if (recognition !== session) return;
+    if (active !== s) return;
 
-    recognition = null;
+    active = null;
 
+    panel.hidden = true;
+    form.hidden = false;
+
+    mic.disabled = false;
     mic.classList.remove("listening");
     mic.setAttribute("aria-pressed", "false");
-    mic.title = "Dictée vocale";
+
+    confirm.disabled = false;
+    cancel.disabled = false;
+
+    timer.textContent = "00:00";
+    status.textContent = "Enregistrement";
+
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+  }
+
+  function cancelRecording() {
+
+    const s = active;
+
+    if (!s) return;
+
+    s.cancelled = true;
+
+    if (s.recorder &&
+        s.recorder.state !== "inactive") {
+
+      try {
+        s.recorder.stop();
+      } catch (error) {
+        console.error(error);
+      }
+
+    }
+
+    reset(s);
+
+  }
+
+  function drawWave(s) {
+
+    if (active !== s || s.cancelled ||
+        s.phase !== "recording" || !ctx) return;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    ctx.clearRect(0, 0, width, height);
+
+    let volume = 0;
+
+    if (s.analyser) {
+
+      s.analyser.getByteTimeDomainData(s.samples);
+
+      let sum = 0;
+
+      for (let i = 0; i < s.samples.length; i++) {
+
+        const value = (s.samples[i] - 128) / 128;
+
+        sum += value * value;
+
+      }
+
+      volume = Math.sqrt(sum / s.samples.length);
+
+    }
+
+    s.levels.push(volume);
+
+    if (s.levels.length > 48) {
+      s.levels.shift();
+    }
+
+    const bars = 48;
+    const step = width / bars;
+
+    ctx.fillStyle = "#a78bfa";
+
+    for (let i = 0; i < bars; i++) {
+
+      const level = s.levels[i] || 0;
+
+      const barHeight = Math.min(
+        height - 4,
+        5 + level * height * 5
+      );
+
+      const x = i * step + step * 0.25;
+      const y = (height - barHeight) / 2;
+
+      ctx.fillRect(
+        x,
+        y,
+        step * 0.5,
+        barHeight
+      );
+
+    }
+
+    s.animation = requestAnimationFrame(
+      () => drawWave(s)
+    );
+
+  }
+
+  function finishRecording() {
+
+    const s = active;
+
+    if (!s || s.phase !== "recording") return;
+
+    s.phase = "transcribing";
+
+    clearInterval(s.clock);
+    cancelAnimationFrame(s.animation);
+
+    confirm.disabled = true;
+
+    status.textContent = "Transcription...";
+
+    try {
+
+      s.recorder.stop();
+
+    } catch (error) {
+
+      console.error(error);
+      reset(s);
+      toast("Impossible de terminer l'enregistrement.");
+
+    }
+
+  }
+
+  async function transcribe(s) {
+
+    releaseAudio(s);
+
+    if (active !== s || s.cancelled) return;
+
+    try {
+
+      if (currentUser?.id !== s.userId ||
+          syncBlocked) {
+        throw new Error("Session expirée.");
+      }
+
+      const mime =
+        s.recorder.mimeType ||
+        s.chunks[0]?.type ||
+        "";
+
+      const blob = new Blob(s.chunks, {
+        type: mime
+      });
+
+      if (!blob.size) {
+        throw new Error("Enregistrement vide.");
+      }
+
+      if (blob.size > 10 * 1024 * 1024) {
+        throw new Error("Enregistrement trop volumineux.");
+      }
+
+      let extension = "webm";
+
+      if (mime.includes("mp4")) {
+        extension = "m4a";
+      } else if (mime.includes("ogg")) {
+        extension = "ogg";
+      } else if (mime.includes("wav")) {
+        extension = "wav";
+      }
+
+      const body = new FormData();
+
+      body.append(
+        "audio",
+        blob,
+        "pulse-voice." + extension
+      );
+
+      const { data: result, error } =
+        await supabaseClient.functions.invoke(
+          "pulse-voice",
+          { body }
+        );
+
+      if (active !== s || s.cancelled ||
+          currentUser?.id !== s.userId ||
+          syncBlocked) return;
+
+      if (error) throw error;
+
+      if (result?.error) {
+        throw new Error(result.error);
+      }
+
+      const text = String(result?.text || "").trim();
+
+      if (!text) {
+        toast("Aucune parole détectée.");
+        return;
+      }
+
+      input.value = (
+        s.previousText + " " + text
+      ).trim().slice(0, 500);
+
+      input.dispatchEvent(
+        new Event("input", { bubbles: true })
+      );
+
+      toast("Dictée terminée.");
+
+    } catch (error) {
+
+      console.error("PULSE Voice V3 :", error);
+
+      if (active === s && !s.cancelled) {
+        toast(
+          "Transcription impossible : " +
+          (error.message || "Erreur inconnue")
+        );
+      }
+
+    } finally {
+
+      reset(s);
+
+    }
+
+  }
+
+  async function startRecording() {
+
+    if (active || !currentUser || syncBlocked) return;
+
+    if (!navigator.mediaDevices?.getUserMedia ||
+        !window.MediaRecorder) {
+
+      toast("Enregistrement vocal non compatible.");
+      return;
+
+    }
+
+    const s = {
+
+      userId: currentUser.id,
+      previousText: input.value.trim(),
+      phase: "starting",
+      cancelled: false,
+      stream: null,
+      recorder: null,
+      audioContext: null,
+      analyser: null,
+      chunks: [],
+      levels: Array(48).fill(0)
+
+    };
+
+    active = s;
+
+    mic.disabled = true;
+    form.hidden = true;
+    panel.hidden = false;
+
+    confirm.disabled = true;
+    status.textContent = "Activation du micro...";
+    timer.textContent = "00:00";
+
+    try {
+
+      s.stream = await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+
+      if (active !== s || s.cancelled ||
+          currentUser?.id !== s.userId ||
+          syncBlocked) {
+
+        reset(s);
+        return;
+
+      }
+
+      const formats = [
+        "audio/mp4",
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus"
+      ];
+
+      const mimeType = formats.find(type =>
+        MediaRecorder.isTypeSupported(type)
+      );
+
+      s.recorder = mimeType
+        ? new MediaRecorder(s.stream, { mimeType })
+        : new MediaRecorder(s.stream);
+
+      s.recorder.ondataavailable = event => {
+
+        if (event.data.size > 0) {
+          s.chunks.push(event.data);
+        }
+
+      };
+
+      s.recorder.onstop = () => {
+
+        if (s.cancelled || active !== s) {
+          releaseAudio(s);
+          return;
+        }
+
+        if (s.phase !== "transcribing") {
+          reset(s);
+          toast("Enregistrement interrompu.");
+          return;
+        }
+
+        transcribe(s);
+
+      };
+
+      s.recorder.onerror = event => {
+
+        console.error(event);
+        s.cancelled = true;
+        reset(s);
+        toast("Erreur d'enregistrement.");
+
+      };
+
+      s.recorder.start(250);
+
+      s.phase = "recording";
+      s.startedAt = Date.now();
+
+      mic.classList.add("listening");
+      mic.setAttribute("aria-pressed", "true");
+
+      status.textContent = "Enregistrement";
+      confirm.disabled = false;
+
+      // Analyse du volume pour les ondes sonores
+
+      try {
+
+        const AudioContext =
+          window.AudioContext ||
+          window.webkitAudioContext;
+
+        if (AudioContext) {
+
+          s.audioContext = new AudioContext();
+
+          s.audioContext.resume().catch(() => {});
+
+          s.analyser = s.audioContext.createAnalyser();
+          s.analyser.fftSize = 256;
+
+          const source =
+            s.audioContext.createMediaStreamSource(s.stream);
+
+          source.connect(s.analyser);
+
+          s.samples = new Uint8Array(
+            s.analyser.fftSize
+          );
+
+        }
+
+      } catch (error) {
+
+        console.warn("Visualisation audio :", error);
+
+      }
+
+      drawWave(s);
+
+      s.clock = setInterval(() => {
+
+        const seconds = Math.floor(
+          (Date.now() - s.startedAt) / 1000
+        );
+
+        const minutes = Math.floor(seconds / 60);
+        const remaining = seconds % 60;
+
+        timer.textContent =
+          String(minutes).padStart(2, "0") +
+          ":" +
+          String(remaining).padStart(2, "0");
+
+        // Durée maximale : 2 minutes
+
+        if (seconds >= 120) {
+          finishRecording();
+        }
+
+      }, 200);
+
+    } catch (error) {
+
+      console.error("PULSE Micro :", error);
+
+      if (active === s && !s.cancelled) {
+
+        toast(
+          error.name === "NotAllowedError"
+            ? "Autorise le microphone dans ton navigateur."
+            : "Impossible d'activer le microphone."
+        );
+
+      }
+
+      reset(s);
+
+    }
 
   }
 
   mic.addEventListener("click", event => {
 
     event.preventDefault();
-
-    if (recognition) {
-
-      const session = recognition;
-
-      try {
-        session.stop();
-      } catch (error) {
-        resetMic(session);
-      }
-
-      return;
-    }
-
-    const session = new SpeechRecognition();
-
-    recognition = session;
-
-    const previousText = input.value.trim();
-
-    session.lang = "fr-FR";
-    session.continuous = false;
-session.interimResults = false;
-session.maxAlternatives = 1;
-
-    session.onstart = () => {
-
-      if (recognition !== session) return;
-
-      mic.classList.add("listening");
-      mic.setAttribute("aria-pressed", "true");
-      mic.title = "Arrêter la dictée";
-
-    };
-
-    session.onresult = event => {
-
-      if (recognition !== session) return;
-
-      let transcript = "";
-
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-
-      input.value = (previousText + " " + transcript)
-        .trim()
-        .slice(0, 500);
-
-      input.dispatchEvent(
-        new Event("input", { bubbles: true })
-      );
-
-    };
-
-    session.onend = () => {
-
-  session.onresult = null;
-  session.onerror = null;
-  session.onstart = null;
-  session.onend = null;
-
-  resetMic(session);
-
-};
-
-    session.onerror = event => {
-
-      if (recognition !== session) return;
-
-      resetMic(session);
-
-      if (
-        event.error !== "aborted" &&
-        event.error !== "no-speech"
-      ) {
-        console.error("PULSE AI Vocal :", event.error);
-        toast("Micro indisponible : " + event.error);
-      }
-
-    };
-
-    try {
-
-      session.start();
-
-    } catch (error) {
-
-      resetMic(session);
-      console.error("PULSE AI Vocal :", error);
-      toast("Impossible de démarrer le micro.");
-
-    }
+    startRecording();
 
   });
 
-  function stopDictation() {
+  cancel.addEventListener("click", cancelRecording);
 
-    if (!recognition) return;
+  confirm.addEventListener("click", finishRecording);
 
-    const session = recognition;
+  form.addEventListener("submit", cancelRecording, true);
 
-    resetMic(session);
-
-    try {
-      session.abort();
-    } catch (error) {
-      console.error(error);
-    }
-
-  }
-
-  form.addEventListener("submit", stopDictation, true);
+  document.getElementById("pulseAiNewChat")
+    ?.addEventListener("click", cancelRecording, true);
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopDictation();
+
+    if (document.hidden) {
+      cancelRecording();
+    }
+
   });
 
-  window.addEventListener("pagehide", stopDictation);
+  window.addEventListener("pagehide", cancelRecording);
+
+  const observer = new MutationObserver(() => {
+
+    if (!page.classList.contains("active")) {
+      cancelRecording();
+    }
+
+  });
+
+  observer.observe(page, {
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  const appShell = document.getElementById("appShell");
+
+  if (appShell) {
+
+    const authObserver = new MutationObserver(() => {
+
+      if (!currentUser ||
+          appShell.hidden ||
+          appShell.style.display === "none") {
+
+        cancelRecording();
+
+      }
+
+    });
+
+    authObserver.observe(appShell, {
+      attributes: true,
+      attributeFilter: ["style", "hidden", "class"]
+    });
+
+  }
 
 })();

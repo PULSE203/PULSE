@@ -2223,8 +2223,39 @@ Ton assistant personnel intelligent
 </button>
     </form>
 
+
+<div id="pulseVoicePanel" class="pulse-voice-panel" hidden>
+
+  <button type="button" id="pulseVoiceCancel"
+    class="pulse-voice-cancel"
+    aria-label="Annuler l'enregistrement">
+    <i data-lucide="x"></i>
+  </button>
+
+  <div class="pulse-voice-content">
+
+    <canvas id="pulseVoiceWave"
+      width="600" height="80">
+    </canvas>
+
+    <div class="pulse-voice-info">
+      <span id="pulseVoiceStatus">Enregistrement</span>
+      <span id="pulseVoiceTimer">00:00</span>
+    </div>
+
+  </div>
+
+  <button type="button" id="pulseVoiceConfirm"
+    class="pulse-voice-confirm"
+    aria-label="Valider l'enregistrement">
+    <i data-lucide="check"></i>
+  </button>
+
+</div>
+
+
     <p class="pulse-ai-disclaimer">
-      Assistant local · Gratuit · Données privées
+      Assistant local · Dictée vocale via Groq
     </p>
 
   </div>
