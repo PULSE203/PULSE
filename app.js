@@ -10208,8 +10208,8 @@ document.addEventListener("click", () => {
 
     session.lang = "fr-FR";
     session.continuous = false;
-    session.interimResults = true;
-    session.maxAlternatives = 1;
+session.interimResults = false;
+session.maxAlternatives = 1;
 
     session.onstart = () => {
 
@@ -10242,8 +10242,15 @@ document.addEventListener("click", () => {
     };
 
     session.onend = () => {
-      resetMic(session);
-    };
+
+  session.onresult = null;
+  session.onerror = null;
+  session.onstart = null;
+  session.onend = null;
+
+  resetMic(session);
+
+};
 
     session.onerror = event => {
 
