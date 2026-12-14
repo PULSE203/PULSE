@@ -10571,3 +10571,96 @@ body::before {
     min-width: 38px;
   }
 }
+
+
+
+/* =========================================
+   PULSE AI - VOICE FLUIDITY V3.1
+========================================= */
+
+.pulse-voice-panel {
+  animation: pulseVoiceEnter 0.18s ease-out;
+}
+
+.pulse-voice-confirm {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform 0.12s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.pulse-voice-confirm:active {
+  transform: scale(0.85);
+}
+
+/* Transcription en cours */
+
+.pulse-voice-panel.transcribing #pulseVoiceWave {
+  animation: pulseVoiceProcessing 0.7s ease-in-out infinite;
+}
+
+.pulse-voice-panel.transcribing .pulse-voice-confirm {
+  position: relative;
+  opacity: 1;
+  background: rgba(139, 92, 246, 0.15);
+  box-shadow: none;
+}
+
+.pulse-voice-panel.transcribing .pulse-voice-confirm svg {
+  opacity: 0;
+}
+
+.pulse-voice-panel.transcribing .pulse-voice-confirm::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border: 2px solid rgba(167, 139, 250, 0.2);
+  border-top-color: #a78bfa;
+  border-radius: 50%;
+  animation: pulseVoiceSpin 0.55s linear infinite;
+}
+
+.pulse-ai-form.voice-return {
+  animation: pulseVoiceEnter 0.18s ease-out;
+}
+
+@keyframes pulseVoiceSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulseVoiceProcessing {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scaleY(0.55);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scaleY(0.9);
+  }
+}
+
+@keyframes pulseVoiceEnter {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-voice-panel,
+  .pulse-ai-form.voice-return,
+  .pulse-voice-panel.transcribing #pulseVoiceWave {
+    animation: none;
+  }
+}

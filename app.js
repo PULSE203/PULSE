@@ -10198,8 +10198,16 @@ document.addEventListener("click", () => {
 
     active = null;
 
-    panel.hidden = true;
-    form.hidden = false;
+    panel.classList.remove("transcribing");
+
+panel.hidden = true;
+form.hidden = false;
+
+form.classList.remove("voice-return");
+
+requestAnimationFrame(() => {
+  form.classList.add("voice-return");
+});
 
     mic.disabled = false;
     mic.classList.remove("listening");
@@ -10322,6 +10330,11 @@ document.addEventListener("click", () => {
     confirm.disabled = true;
 
     status.textContent = "Transcription...";
+panel.classList.add("transcribing");
+
+if (navigator.vibrate) {
+  navigator.vibrate(15);
+}
 
     try {
 
