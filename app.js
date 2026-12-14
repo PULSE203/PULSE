@@ -19,6 +19,7 @@ const defaultData = {
   goals: [],
   notes: [],
   aiConversations: [],
+  aiMemory: [],
   timer: null
 };
 
@@ -109,6 +110,218 @@ function updateSchoolConnection(connected) {
 
 }
 
+// ========================================
+// PULSE - Notifications ÉcoleDirecte V2
+// ========================================
+
+function detectSchoolChanges(previous, incoming) {
+
+  if (!currentUser || syncBlocked) return 0;
+
+  if (!Array.isArray(previous) ||
+      !Array.isArray(incoming) ||
+      !previous.length ||
+      !incoming.length) return 0;
+
+  const today = localISODate(new Date());
+
+  const oldEvents = new Map(
+    previous.map(event => [event.id, event])
+  );
+
+  const newEvents = new Map(
+    incoming.map(event => [event.id, event])
+  );
+
+  const changes = [];
+
+  const cancelled = event =>
+    String(event.status || "").toUpperCase() === "CANCELLED";
+
+  function notify(title, message) {
+
+    changes.push({
+      id: id(),
+      title,
+      message,
+      type: "event",
+      date: new Date().toISOString(),
+      read: false
+    });
+
+  }
+
+  function eventDate(event) {
+
+    return new Date(
+      event.date + "T12:00:00"
+    ).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long"
+    });
+
+  }
+
+  for (const event of incoming) {
+
+    if (event.date < today) continue;
+
+    const old = oldEvents.get(event.id);
+
+    // Nouvel événement
+
+    if (!old) {
+
+      if (!cancelled(event)) {
+
+        notify(
+          "Nouvel événement scolaire",
+          `${event.title} — ${eventDate(event)} à ${event.time}.`
+        );
+
+      }
+
+      continue;
+
+    }
+
+    // Cours annulé
+
+    if (!cancelled(old) && cancelled(event)) {
+
+      notify(
+        "Cours annulé",
+        `${event.title} — ${eventDate(event)} à ${event.time}.`
+      );
+
+      continue;
+
+    }
+
+    // Cours rétabli
+
+    if (cancelled(old) && !cancelled(event)) {
+
+      notify(
+        "Cours rétabli",
+        `${event.title} — ${eventDate(event)} à ${event.time}.`
+      );
+
+      continue;
+
+    }
+
+    if (cancelled(event)) continue;
+
+    const modifications = [];
+
+    // Changement de date ou d'heure
+
+    if (
+      old.date !== event.date ||
+      old.time !== event.time ||
+      old.endTime !== event.endTime
+    ) {
+
+      modifications.push(
+        `Nouvel horaire : ${eventDate(event)}, ` +
+        `${event.time} - ${event.endTime}`
+      );
+
+    }
+
+    // Changement de salle
+
+    if (
+      String(old.location || "").trim() !==
+      String(event.location || "").trim()
+    ) {
+
+      modifications.push(
+        `Nouvelle salle : ${event.location || "non renseignée"}`
+      );
+
+    }
+
+    // Changement de titre
+
+    if (old.title !== event.title) {
+
+      modifications.push(
+        `Ancien intitulé : ${old.title}`
+      );
+
+    }
+
+    if (modifications.length) {
+
+      notify(
+        "Emploi du temps modifié",
+        `${event.title} — ${modifications.join(" · ")}`
+      );
+
+    }
+
+  }
+
+  // Événements retirés du calendrier
+
+  const firstDate = incoming
+    .map(event => event.date)
+    .filter(Boolean)
+    .sort()[0];
+
+  const lastDate = incoming
+    .map(event => event.date)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+
+  for (const old of previous) {
+
+    if (old.date < today ||
+        old.date < firstDate ||
+        old.date > lastDate ||
+        cancelled(old)) continue;
+
+    if (!newEvents.has(old.id)) {
+
+      notify(
+        "Événement retiré du planning",
+        `${old.title} — ${eventDate(old)} à ${old.time}. ` +
+        "Vérifie ÉcoleDirecte pour connaître le motif."
+      );
+
+    }
+
+  }
+
+  // Protection contre les notifications massives
+
+  if (changes.length > 10) {
+
+    data.notifications.push({
+      id: id(),
+      title: "Emploi du temps actualisé",
+      message:
+        `${changes.length} changements détectés. ` +
+        "Consulte ton planning scolaire.",
+      type: "event",
+      date: new Date().toISOString(),
+      read: false
+    });
+
+  } else {
+
+    data.notifications.push(...changes);
+
+  }
+
+  return changes.length;
+
+}
+
 async function syncEcoleDirecteEvents() {
 
   if (!currentUser || syncBlocked ||
@@ -170,9 +383,11 @@ async function syncEcoleDirecteEvents() {
       throw new Error("Synchronisation impossible.");
     }
 
-    data.schoolSchedule = result.events;
+    
 
-    const schoolIds = new Set(
+data.schoolSchedule = result.events;
+
+const schoolIds = new Set(
       data.schoolSchedule.map(course => course.id)
     );
 
@@ -189,6 +404,8 @@ async function syncEcoleDirecteEvents() {
         hour: "2-digit",
         minute: "2-digit"
       });
+      
+     await syncSchoolNotifications();
 
     return true;
 
@@ -2265,7 +2482,13 @@ document.addEventListener("keydown", event => {
 // PULSE V1.2 - Gestion des notifications
 
 function renderNotifications() {
-  const notifications = data.notifications || [];
+
+  const notifications = [
+    ...(data.notifications || []),
+    ...getSchoolNotifications()
+  ].sort((a, b) =>
+    new Date(a.date) - new Date(b.date)
+  );
   const badge = $("#notificationBadge");
   const list = $("#notificationList");
 
@@ -2332,27 +2555,88 @@ function addNotification(title, message, type = "info") {
 
 // Marquer toutes les notifications comme lues
 
-$("#markAllNotifications").addEventListener("click", () => {
+$("#markAllNotifications").addEventListener("click", async () => {
+
   if (!currentUser || syncBlocked) return;
+
+  const userId = currentUser.id;
+
+  const unreadIds = getSchoolNotifications()
+    .filter(n => !n.read)
+    .map(n => n.id);
+
+  if (unreadIds.length) {
+
+    const { error } = await supabaseClient
+      .from("ecoledirecte_notifications")
+      .update({
+        read_at: new Date().toISOString()
+      })
+      .eq("user_id", userId)
+      .in("id", unreadIds)
+      .is("read_at", null);
+
+    if (error) {
+      toast("Impossible de marquer les alertes scolaires comme lues.");
+      return;
+    }
+
+  }
+
+  if (currentUser?.id !== userId ||
+      syncBlocked) return;
 
   data.notifications.forEach(n => {
     n.read = true;
   });
 
   save();
+
+  await syncSchoolNotifications();
+
 });
 
 // Effacer les notifications
 
-$("#clearNotifications").addEventListener("click", () => {
+$("#clearNotifications").addEventListener("click", async () => {
+
   if (!currentUser || syncBlocked) return;
-  if (!data.notifications.length) return;
+
+  if (!data.notifications.length &&
+      !getSchoolNotifications().length) return;
 
   if (!confirm("Effacer toutes tes notifications ?")) return;
 
+  const userId = currentUser.id;
+
+  if (getSchoolNotifications().length) {
+
+    const { error } = await supabaseClient
+      .from("ecoledirecte_notifications")
+      .update({
+        dismissed_at: new Date().toISOString()
+      })
+      .eq("user_id", userId)
+      .is("dismissed_at", null);
+
+    if (error) {
+      toast("Impossible d'effacer les notifications scolaires.");
+      return;
+    }
+
+  }
+
+  if (currentUser?.id !== userId ||
+      syncBlocked) return;
+
+  schoolServerNotifications = [];
   data.notifications = [];
 
   save();
+  renderNotifications();
+
+  await syncSchoolNotifications();
+
 });
 
 // PULSE V1.2 - Rappels automatiques du planning
@@ -8333,7 +8617,7 @@ historyDialog.style.cssText =
 
 page.appendChild(historyDialog);
 
-function recordChatMessage(role, text) {
+function recordChatMessage(role, text, source = "local") {
   if (restoringChat || !currentUser ||
       owner !== currentUser || syncBlocked) return;
 
@@ -8360,9 +8644,10 @@ function recordChatMessage(role, text) {
   }
 
   chat.messages.push({
-    role,
-    text: String(text).slice(0, 12000)
-  });
+  role,
+  text: String(text).slice(0, 12000),
+  source
+});
 
   chat.messages = chat.messages.slice(-100);
   chat.date = new Date().toISOString();
@@ -8376,125 +8661,363 @@ function recordChatMessage(role, text) {
   save(false);
 }
 
+
+// PULSE AI - Historique 2.0
+
+let historySelectionMode = false;
+const selectedChats = new Set();
+
 function showChatHistory() {
+
   if (!currentUser || owner !== currentUser ||
       syncBlocked || aiActionRunning) return;
 
-  historyDialog.replaceChildren();
+  // Mémoriser la position dans l'historique
+
+const previousScroll =
+  historyDialog.querySelector(".ai-history-list")?.scrollTop || 0;
+
+historyDialog.replaceChildren();
+
+const chats = data.aiConversations || [];
+
+  const header = document.createElement("div");
+  header.className = "ai-history-header";
 
   const heading = document.createElement("h2");
-  heading.textContent = "Historique des conversations";
-  historyDialog.appendChild(heading);
+  heading.textContent = "Historique";
 
-  const chats = data.aiConversations || [];
+  const selectButton = document.createElement("button");
+  selectButton.type = "button";
+  selectButton.className = "text-btn";
+
+  selectButton.textContent = historySelectionMode
+    ? "Annuler"
+    : "Sélectionner";
+
+  selectButton.onclick = () => {
+    historySelectionMode = !historySelectionMode;
+    selectedChats.clear();
+    showChatHistory();
+  };
+
+  header.append(heading, selectButton);
+  historyDialog.appendChild(header);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "ai-history-toolbar";
+
+  const count = document.createElement("span");
+
+  count.textContent = chats.length + " conversation(s)";
+
+  toolbar.appendChild(count);
+
+  const deleteSelected = document.createElement("button");
+  deleteSelected.type = "button";
+  deleteSelected.className = "ai-history-delete";
+
+  function updateSelection() {
+
+    count.textContent = historySelectionMode
+      ? selectedChats.size + " sélectionnée(s)"
+      : chats.length + " conversation(s)";
+
+    deleteSelected.textContent =
+      "Supprimer (" + selectedChats.size + ")";
+
+    deleteSelected.disabled = selectedChats.size === 0;
+
+  }
+
+  if (historySelectionMode) {
+
+    const selectAll = document.createElement("button");
+    selectAll.type = "button";
+    selectAll.className = "text-btn";
+
+    selectAll.textContent =
+      selectedChats.size === chats.length && chats.length
+        ? "Tout désélectionner"
+        : "Tout sélectionner";
+
+    selectAll.onclick = () => {
+
+      if (selectedChats.size === chats.length) {
+        selectedChats.clear();
+      } else {
+        chats.forEach(chat => selectedChats.add(chat.id));
+      }
+
+      showChatHistory();
+
+    };
+
+    toolbar.appendChild(selectAll);
+
+  }
+
+  historyDialog.appendChild(toolbar);
+
+  async function deleteChats(ids) {
+
+    const account = currentUser;
+
+    historyDialog.close();
+
+    const confirmed = await pulseConfirm({
+      title: "Supprimer les conversations ?",
+      message: ids.length +
+        " conversation(s) seront définitivement supprimées.",
+      confirmText: "Supprimer",
+      danger: true
+    });
+
+    if (!account ||
+        currentUser !== account ||
+        owner !== account ||
+        syncBlocked ||
+        aiActionRunning) return;
+
+    if (!confirmed) {
+      showChatHistory();
+      return;
+    }
+
+    data.aiConversations =
+      (data.aiConversations || []).filter(
+        chat => !ids.includes(chat.id)
+      );
+
+    if (ids.includes(activeChatId)) {
+      resetChat();
+    }
+
+    selectedChats.clear();
+    historySelectionMode = false;
+
+    save(false);
+
+    toast(ids.length + " conversation(s) supprimée(s).");
+
+    showChatHistory();
+
+  }
+
+  const list = document.createElement("div");
+  list.className = "ai-history-list";
 
   if (!chats.length) {
+
     const empty = document.createElement("p");
+    empty.className = "ai-history-empty";
     empty.textContent = "Aucune conversation enregistrée.";
-    historyDialog.appendChild(empty);
+
+    list.appendChild(empty);
+
   }
 
   chats.forEach(chat => {
+
     const row = document.createElement("div");
-    row.style.cssText =
-      "display:flex;gap:8px;margin:12px 0;align-items:center;";
+    row.className = "ai-history-row";
+
+    row.classList.toggle(
+      "selected",
+      selectedChats.has(chat.id)
+    );
+
+    const checkbox = document.createElement("input");
+
+    checkbox.type = "checkbox";
+    checkbox.className = "ai-history-checkbox";
+    checkbox.checked = selectedChats.has(chat.id);
+    checkbox.setAttribute(
+      "aria-label",
+      "Sélectionner " + chat.title
+    );
+
+    checkbox.onchange = () => {
+
+      if (checkbox.checked) {
+        selectedChats.add(chat.id);
+      } else {
+        selectedChats.delete(chat.id);
+      }
+
+      showChatHistory();
+
+    };
+
+    if (historySelectionMode) {
+      row.appendChild(checkbox);
+    }
 
     const open = document.createElement("button");
+
     open.type = "button";
-    open.className = "text-btn";
-    open.style.cssText =
-      "flex:1;text-align:left;padding:14px;white-space:normal;";
-    open.textContent = chat.title + " · " +
+    open.className = "ai-history-open";
+
+    const title = document.createElement("strong");
+    title.textContent = chat.title;
+
+    const date = document.createElement("small");
+    date.textContent =
       new Date(chat.date).toLocaleDateString("fr-FR");
 
+    open.append(title, date);
+
     open.onclick = () => {
-      if (!currentUser || owner !== currentUser ||
-          syncBlocked || aiActionRunning) return;
+
+      if (!currentUser ||
+          owner !== currentUser ||
+          syncBlocked ||
+          aiActionRunning) return;
+
+      if (historySelectionMode) {
+
+        if (selectedChats.has(chat.id)) {
+          selectedChats.delete(chat.id);
+        } else {
+          selectedChats.add(chat.id);
+        }
+
+        showChatHistory();
+        return;
+
+      }
 
       stopTyping();
       messages.replaceChildren();
+
       activeChatId = chat.id;
-      aiContext = { topic: null, question: "" };
+
+      aiContext = {
+        topic: null,
+        question: ""
+      };
+
       restoringChat = true;
 
       try {
+
         chat.messages.forEach(m => {
-  addMessage(m.role, m.text);
 
-  if (m.role === "user") {
-    const q = normalize(m.text);
+          addMessage(m.role, m.text);
 
-    const topics = [
-      ["cours", /cours|matiere|ecoledirecte/],
-      ["planning", /agenda|planning|evenement|horaire|journee/],
-      ["taches", /tache|devoir|priorite/],
-      ["finances", /argent|finance|solde|budget|depense|revenu/],
-      ["productivite", /focus|productivite|session|travail/],
-      ["objectifs", /objectif|projet/],
-      ["notes", /note|memo/]
-    ];
+          if (m.role === "user") {
 
-    const topic = topics.find(t => t[1].test(q));
+            const q = normalize(m.text);
 
-    if (topic) aiContext.topic = topic[0];
+            const topics = [
+              ["cours", /cours|matiere|ecoledirecte/],
+              ["planning", /agenda|planning|evenement|horaire|journee/],
+              ["taches", /tache|devoir|priorite/],
+              ["finances", /argent|finance|solde|budget|depense|revenu/],
+              ["productivite", /focus|productivite|session|travail/],
+              ["objectifs", /objectif|projet/],
+              ["notes", /note|memo/]
+            ];
 
-    aiContext.question = m.text;
-  }
-});
+            const topic = topics.find(
+              t => t[1].test(q)
+            );
+
+            if (topic) {
+              aiContext.topic = topic[0];
+            }
+
+            aiContext.question = m.text;
+
+          }
+
+        });
+
       } finally {
+
         restoringChat = false;
+
       }
 
       historyDialog.close();
+
     };
 
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "delete-btn";
-    remove.textContent = "×";
-    remove.title = "Supprimer la conversation";
+    row.appendChild(open);
 
-    remove.onclick = async () => {
-      const account = currentUser;
+    if (!historySelectionMode) {
 
-      historyDialog.close();
+      const remove = document.createElement("button");
 
-      const confirmed = await pulseConfirm({
-        title: "Supprimer la conversation ?",
-        message: chat.title,
-        confirmText: "Supprimer",
-        danger: true
-      });
+      remove.type = "button";
+      remove.className = "delete-btn";
+      remove.textContent = "×";
+      remove.title = "Supprimer la conversation";
 
-      if (!confirmed || !account ||
-          currentUser !== account ||
-          owner !== account || syncBlocked) return;
+      remove.onclick = () => deleteChats([chat.id]);
 
-      data.aiConversations =
-        data.aiConversations.filter(c => c.id !== chat.id);
+      row.appendChild(remove);
 
-      if (activeChatId === chat.id) resetChat();
+    }
 
-      save(false);
-      showChatHistory();
-    };
+    list.appendChild(row);
 
-    row.append(open, remove);
-    historyDialog.appendChild(row);
   });
 
+  historyDialog.appendChild(list);
+
+  const footer = document.createElement("div");
+  footer.className = "ai-history-footer";
+
   const close = document.createElement("button");
+
   close.type = "button";
   close.className = "text-btn";
   close.textContent = "Fermer";
-  close.onclick = () => historyDialog.close();
 
-  historyDialog.appendChild(close);
+  close.onclick = () => {
+    historySelectionMode = false;
+    selectedChats.clear();
+    historyDialog.close();
+  };
 
-  if (!historyDialog.open) historyDialog.showModal();
+  footer.appendChild(close);
+
+  if (historySelectionMode) {
+
+    deleteSelected.onclick = () => {
+      if (selectedChats.size) {
+        deleteChats([...selectedChats]);
+      }
+    };
+
+    footer.appendChild(deleteSelected);
+
+  }
+
+  updateSelection();
+
+  historyDialog.appendChild(footer);
+
+  if (!historyDialog.open) {
+  historyDialog.showModal();
 }
 
-historyButton.addEventListener("click", showChatHistory);
+// Restaurer la position dans l'historique
+
+list.scrollTop = previousScroll;
+
+}
+
+historyButton.addEventListener("click", () => {
+
+  historySelectionMode = false;
+  selectedChats.clear();
+
+  showChatHistory();
+
+});
+
 
   let typingTimer = null;
   let aiContext = {
@@ -8502,7 +9025,7 @@ historyButton.addEventListener("click", showChatHistory);
   question: ""
 };
 
-const aiSendButton = form.querySelector("button");
+const aiSendButton = form.querySelector('button[type="submit"]');
 
 form.noValidate = true;
 
@@ -8543,8 +9066,79 @@ function stopTyping() {
     .trim();
 }
 
-  function addMessage(role, text) {
-    recordChatMessage(role, text);
+
+// PULSE AI - Mise en forme sécurisée
+
+function formatAiText(text) {
+
+  const fragment = document.createDocumentFragment();
+
+  const lines = String(text).split("\n");
+
+  lines.forEach((line, index) => {
+
+    const heading = line.match(/^#{1,6}\s+(.+)$/);
+
+    const container = document.createElement("span");
+
+    if (heading) {
+      container.className = "ai-heading";
+      line = heading[1];
+    }
+
+    const parts = line.split(
+      /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g
+    );
+
+    parts.forEach(part => {
+
+      if (part.startsWith("**") &&
+          part.endsWith("**")) {
+
+        const strong = document.createElement("strong");
+
+        strong.textContent = part.slice(2, -2);
+
+        container.appendChild(strong);
+
+      } else if (
+        part.startsWith("`") &&
+        part.endsWith("`")
+      ) {
+
+        const code = document.createElement("code");
+
+        code.textContent = part.slice(1, -1);
+
+        container.appendChild(code);
+
+      } else {
+
+        container.appendChild(
+          document.createTextNode(part)
+        );
+
+      }
+
+    });
+
+    fragment.appendChild(container);
+
+    if (index < lines.length - 1) {
+      fragment.appendChild(
+        document.createTextNode("\n")
+      );
+    }
+
+  });
+
+  return fragment;
+
+}
+
+
+  function addMessage(role, text, source = "local") {
+    recordChatMessage(role, text, source);
     const message = document.createElement("div");
     message.className = "pulse-ai-message " + role;
 
@@ -8581,18 +9175,35 @@ function stopTyping() {
       return;
     }
 
-    position += Math.max(4, Math.ceil(text.length / 100));
-    bubble.textContent = text.slice(0, position);
-    messages.scrollTop = messages.scrollHeight;
+    const nearBottom =
+  messages.scrollHeight -
+  messages.scrollTop -
+  messages.clientHeight < 100;
+
+position += 3;
+
+bubble.replaceChildren(
+  formatAiText(text.slice(0, position))
+);
+
+if (nearBottom) {
+  messages.scrollTop = messages.scrollHeight;
+}
 
     if (position >= text.length) {
       stopTyping();
       bubble.classList.remove("typing");
     }
-  }, 15);
+  }, 25);
 
 } else {
-  bubble.textContent = text;
+
+  if (role === "assistant") {
+    bubble.replaceChildren(formatAiText(text));
+  } else {
+    bubble.textContent = text;
+  }
+
 }
 
     message.append(name, bubble);
@@ -8630,6 +9241,8 @@ function stopTyping() {
 
   function resetChat() {
     if (aiActionRunning) return;
+
+    clearPulseAiImage();
 activeChatId = null;
 if (historyDialog.open) historyDialog.close();
     aiContext = {
@@ -9279,11 +9892,11 @@ if (/depens|achat|finance|argent/.test(q)) {
         "Tu peux me demander plus de détails sur chaque rubrique.";
     }
 
-    if (/bonjour|salut|coucou|hello|^yo$/.test(q)) {
+    if (/^(bonjour|salut|coucou|hello|yo)[\s!?.]*$/.test(q)) {
       return `Salut${data.name ? " " + data.name : ""} ! 👋 Comment puis-je t'aider ?`;
     }
 
-    if (/merci/.test(q)) {
+    if (/^(merci|merci beaucoup)[\s!?.]*$/.test(q)) {
       return "Avec plaisir ! Je suis là pour t'aider à mieux t'organiser. ✨";
     }
 
@@ -9292,20 +9905,1343 @@ if (/depens|achat|finance|argent/.test(q)) {
 
   let aiActionRunning = false;
 
+
+// =========================================
+// PULSE AI - CARTES D'ACTIONS INTERACTIVES
+// =========================================
+
+function showAiActionCard(actions, message, sessionValid) {
+
+  return new Promise(resolve => {
+
+    const card = document.createElement("div");
+    card.className = "pulse-agent-card";
+
+    const intro = document.createElement("div");
+    intro.className = "pulse-agent-intro";
+    intro.textContent =
+      typeof message === "string" && message.trim()
+        ? message.slice(0, 1500)
+        : "Voici les actions que je te propose.";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "✦ Proposition de PULSE AI";
+
+    card.append(heading, intro);
+
+    const list = document.createElement("div");
+    list.className = "pulse-agent-list";
+
+    actions.forEach(action => {
+
+      const row = document.createElement("div");
+      row.className = "pulse-agent-row";
+
+      const icon = document.createElement("div");
+      icon.className = "pulse-agent-icon";
+
+      const iconName =
+        action.type === "create_event"
+          ? "calendar-days"
+          : action.type === "create_goal"
+            ? "target"
+            : "list-todo";
+
+      icon.innerHTML =
+        `<i data-lucide="${iconName}"></i>`;
+
+      const content = document.createElement("div");
+      content.className = "pulse-agent-content";
+
+      const title = document.createElement("strong");
+      title.textContent = action.title;
+
+      const details = document.createElement("small");
+
+      if (action.type === "create_event") {
+
+        details.textContent =
+          dateLabel(action.date) +
+          " · " +
+          action.time +
+          " – " +
+          action.endTime;
+
+      } else {
+
+        details.textContent =
+          (action.type === "create_goal"
+            ? "Objectif"
+            : "Tâche") +
+          " · Priorité " +
+          action.priority.toLowerCase();
+
+      }
+
+      content.append(title, details);
+      row.append(icon, content);
+      list.appendChild(row);
+
+    });
+
+    card.appendChild(list);
+
+    const status = document.createElement("div");
+    status.className = "pulse-agent-status";
+    status.textContent =
+      actions.length +
+      " action(s) · En attente de ton autorisation";
+
+    card.appendChild(status);
+
+    const buttons = document.createElement("div");
+    buttons.className = "pulse-agent-buttons";
+
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.className = "pulse-agent-approve";
+    approve.textContent =
+      "✓ Autoriser les actions (" + actions.length + ")";
+
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "pulse-agent-cancel";
+    cancel.textContent = "Refuser la proposition";
+
+    let finished = false;
+    let watcher = null;
+
+    function finish(accepted) {
+
+      if (finished) return;
+
+      finished = true;
+
+      clearInterval(watcher);
+
+      buttons.remove();
+
+      card.classList.add(
+        accepted ? "approved" : "cancelled"
+      );
+
+      status.textContent = accepted
+        ? "✓ Proposition autorisée"
+        : "Proposition annulée";
+
+      resolve(accepted);
+
+    }
+
+    approve.onclick = () => {
+
+      finish(
+        sessionValid() && card.isConnected
+      );
+
+    };
+
+    cancel.onclick = () => finish(false);
+
+    buttons.append(approve, cancel);
+    card.appendChild(buttons);
+
+    messages.appendChild(card);
+
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    card.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+    watcher = setInterval(() => {
+
+      if (!sessionValid() || !card.isConnected) {
+
+        card.remove();
+        finish(false);
+
+      }
+
+    }, 500);
+
+  });
+
+}
+
+  
+
+// =========================================
+// PULSE AI - AGENT INTELLIGENT V1
+// =========================================
+
+async function handleAiActions(
+  answer,
+  account,
+  chatId
+) {
+
+  let proposal = null;
+
+const raw = String(answer).trim();
+
+// Rechercher le JSON même si Groq ajoute du texte
+
+const candidates = [
+  raw,
+  ...Array.from(
+    raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi),
+    match => match[1].trim()
+  )
+];
+
+const firstBrace = raw.indexOf("{");
+const lastBrace = raw.lastIndexOf("}");
+
+if (firstBrace !== -1 && lastBrace > firstBrace) {
+
+  candidates.push(
+    raw.slice(firstBrace, lastBrace + 1)
+  );
+
+}
+
+for (const candidate of candidates) {
+
+  try {
+
+    const parsed = JSON.parse(candidate);
+
+    if (parsed?.type === "pulse_actions") {
+
+      proposal = parsed;
+
+      break;
+
+    }
+
+  } catch {
+
+    // Essayer le candidat suivant
+
+  }
+
+}
+
+if (!proposal) {
+
+  if (raw.includes('"pulse_actions"')) {
+
+    hideAiThinking();
+
+    addMessage(
+      "assistant",
+      "Je n'ai pas réussi à préparer les actions correctement. Peux-tu réessayer ?"
+    );
+
+    return true;
+
+  }
+
+  return false;
+
+}
+
+  if (proposal?.type !== "pulse_actions") {
+    return false;
+  }
+
+  function sessionValid() {
+
+    return Boolean(
+      account &&
+      currentUser === account &&
+      owner === account &&
+      activeChatId === chatId &&
+      !syncBlocked
+    );
+
+  }
+
+  if (!sessionValid()) return true;
+
+  if (
+    !Array.isArray(proposal.actions) ||
+    !proposal.actions.length ||
+    proposal.actions.length > 10
+  ) {
+
+    addMessage(
+      "assistant",
+      "La proposition d'actions est invalide."
+    );
+
+    return true;
+
+  }
+
+  const allowedTypes = [
+  "create_task",
+  "create_goal",
+  "create_event"
+];
+
+  const allowedPriorities = [
+    "Haute",
+    "Normale",
+    "Basse"
+  ];
+
+  const actions = [];
+
+  for (const action of proposal.actions) {
+
+    if (
+      !action ||
+      !allowedTypes.includes(action.type) ||
+      typeof action.title !== "string" ||
+      !action.title.trim() ||
+      action.title.length > 150
+    ) {
+
+      addMessage(
+        "assistant",
+        "Une action proposée n'est pas valide."
+      );
+
+      return true;
+
+    }
+
+
+if (action.type === "create_event") {
+
+  const context = getAiPlanningContext();
+
+  const validTime = value =>
+    typeof value === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+  const validDate =
+    typeof action.date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(action.date);
+
+  if (
+    !validDate ||
+    !validTime(action.time) ||
+    !validTime(action.endTime) ||
+    action.endTime <= action.time ||
+    action.date < context.today ||
+    action.date > context.lastDate
+  ) {
+
+    addMessage(
+      "assistant",
+      "Un événement proposé contient une date ou une heure invalide."
+    );
+
+    return true;
+
+  }
+
+  const start = new Date(
+    action.date + "T" + action.time
+  );
+
+  if (
+    !Number.isFinite(start.getTime()) ||
+    localISODate(start) !== action.date ||
+    start.getTime() <= Date.now()
+  ) {
+
+    addMessage(
+      "assistant",
+      "Impossible de créer un événement à cette date."
+    );
+
+    return true;
+
+  }
+
+  const event = {
+
+    type: "create_event",
+
+    title: action.title.trim(),
+
+    date: action.date,
+
+    time: action.time,
+
+    endTime: action.endTime
+
+  };
+
+  if (hasAiEventConflict(event, actions)) {
+
+  const toMinutes = value => {
+    const [h, m] = value.split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  const toTime = value =>
+    String(Math.floor(value / 60)).padStart(2, "0") +
+    ":" +
+    String(value % 60).padStart(2, "0");
+
+  const originalStart = toMinutes(event.time);
+
+  const duration =
+    toMinutes(event.endTime) - originalStart;
+
+  let bestSlot = null;
+  let bestDistance = Infinity;
+
+  for (
+    let start = 7 * 60;
+    start + duration <= 22 * 60;
+    start += 5
+  ) {
+
+    const candidate = {
+      ...event,
+      time: toTime(start),
+      endTime: toTime(start + duration)
+    };
+
+    const candidateDate = new Date(
+      candidate.date + "T" + candidate.time
+    );
+
+    if (candidateDate.getTime() <= Date.now()) {
+      continue;
+    }
+
+    if (hasAiEventConflict(candidate, actions)) {
+      continue;
+    }
+
+    const distance = Math.abs(start - originalStart);
+
+    if (distance < bestDistance) {
+      bestSlot = candidate;
+      bestDistance = distance;
+    }
+
+  }
+
+  if (!bestSlot) {
+
+    addMessage(
+      "assistant",
+      "Je n'ai trouvé aucun créneau disponible pour « " +
+      event.title +
+      " ». Aucun événement n'a été créé."
+    );
+
+    return true;
+
+  }
+
+  event.time = bestSlot.time;
+  event.endTime = bestSlot.endTime;
+
+  console.log(
+    "PULSE AI - Créneau ajusté :",
+    event.title,
+    event.time,
+    event.endTime
+  );
+
+}
+
+  actions.push(event);
+
+  continue;
+
+}
+
+
+    actions.push({
+
+      type: action.type,
+
+      title: action.title.trim(),
+
+      priority: allowedPriorities.includes(
+        action.priority
+      )
+        ? action.priority
+        : "Normale"
+
+    });
+
+  }
+
+  const description = actions.map(
+    (action, index) => {
+
+      if (action.type === "create_event") {
+
+  return `${index + 1}. Événement : ${action.title}
+Date : ${dateLabel(action.date)}
+Horaire : ${action.time} - ${action.endTime}`;
+
+}
+
+      const label =
+        action.type === "create_task"
+          ? "Tâche"
+          : "Objectif";
+
+      return `${index + 1}. ${label} : ${action.title}
+Priorité : ${action.priority}`;
+
+    }
+  ).join("\n\n");
+
+  hideAiThinking();
+
+  const confirmed = await showAiActionCard(
+
+  actions,
+
+  proposal.message,
+
+  sessionValid
+
+);
+
+  if (!sessionValid()) return true;
+
+  if (!confirmed) {
+
+    addMessage(
+      "assistant",
+      "Action annulée. Aucune donnée modifiée."
+    );
+
+    return true;
+
+  }
+
+  // Vérifier une dernière fois les disponibilités
+
+const proposedEvents = actions.filter(
+  action => action.type === "create_event"
+);
+
+if (proposedEvents.some(event =>
+
+  hasAiEventConflict(event) ||
+
+  new Date(event.date + "T" + event.time)
+    .getTime() <= Date.now()
+
+)) {
+
+  addMessage(
+    "assistant",
+    "Le planning a changé. Aucun élément n'a été créé."
+  );
+
+  return true;
+
+}
+
+let taskCount = 0;
+let goalCount = 0;
+let eventCount = 0;
+
+  for (const action of actions) {
+
+    if (action.type === "create_event") {
+
+  data.events.push({
+
+    id: id(),
+
+    title: action.title,
+
+    date: action.date,
+
+    time: action.time,
+
+    endTime: action.endTime,
+
+    color: "#8b5cf6",
+
+    reminder: "none"
+
+  });
+
+  eventCount++;
+
+}
+
+    if (action.type === "create_task") {
+
+      data.tasks.push({
+
+        id: id(),
+
+        title: action.title,
+
+        priority: action.priority,
+
+        done: false
+
+      });
+
+      taskCount++;
+
+    }
+
+    if (action.type === "create_goal") {
+
+      data.goals.push({
+
+        id: id(),
+
+        title: action.title,
+
+        category: "Personnel",
+
+        deadline: "",
+
+        priority: action.priority,
+
+        progress: 0,
+
+        createdAt: new Date().toISOString()
+
+      });
+
+      goalCount++;
+
+    }
+
+  }
+
+  save();
+
+  addMessage(
+
+    "assistant",
+
+    "**Actions exécutées avec succès !**\n\n" +
+
+    description +
+
+    "\n\n" +
+
+    `• ${taskCount} tâche(s) créée(s)\n` +
+
+    `• ${goalCount} objectif(s) créé(s)\n` +
+`• ${eventCount} événement(s) créé(s)\n\n` +
+
+    "Tu peux retrouver ces éléments dans PULSE."
+
+  );
+
+  toast("Actions PULSE AI exécutées.");
+
+  return true;
+
+}
+
+
+// =========================================
+// PULSE AI - INTELLIGENCE DU PLANNING
+// =========================================
+
+function getAiPlanningContext() {
+
+  const now = new Date();
+
+  const today = localISODate(now);
+
+  const limit = new Date(now);
+  limit.setDate(limit.getDate() + 13);
+
+  const lastDate = localISODate(limit);
+
+  const occupied = [
+    ...(data.schoolSchedule || []),
+    ...(data.events || [])
+  ]
+    .filter(event =>
+      event.date >= today &&
+      event.date <= lastDate &&
+      String(event.status || "")
+        .toUpperCase() !== "CANCELLED"
+    )
+    .map(event => ({
+      date: event.date,
+      start: event.time,
+      end: event.endTime
+    }))
+    .filter(event =>
+      event.start && event.end
+    );
+
+  return {
+    today,
+    lastDate,
+    currentTime: now.toTimeString().slice(0, 5),
+    occupied
+  };
+
+}
+
+
+// =========================================
+// PULSE AI - MEMOIRE PERSONNELLE V1
+// =========================================
+
+function getAiMemory() {
+
+  if (!Array.isArray(data.aiMemory)) {
+    data.aiMemory = [];
+  }
+
+  return data.aiMemory;
+
+}
+
+async function handleAiMemory(question) {
+
+  const q = normalize(question);
+
+  const memory = getAiMemory();
+
+  // Consulter la mémoire
+
+  if (
+    /^(que sais-tu sur moi|qu'est-ce que tu sais sur moi|qu'est-ce que tu as retenu|affiche ma memoire|montre ma memoire)[\s?!]*$/.test(q)
+  ) {
+
+    if (!memory.length) {
+
+      addMessage(
+        "assistant",
+        "Je n'ai encore aucun souvenir personnel enregistré."
+      );
+
+      return true;
+
+    }
+
+    addMessage(
+      "assistant",
+      "**Voici ce que j'ai retenu sur toi :**\n\n" +
+      memory.map(
+        (item, index) =>
+          `${index + 1}. ${item.text}`
+      ).join("\n\n")
+    );
+
+    return true;
+
+  }
+
+  // Effacer la mémoire
+
+  if (
+    /^(oublie tout|oublie toutes mes preferences|efface ma memoire|supprime ma memoire)[\s!.]*$/.test(q)
+  ) {
+
+    const account = currentUser;
+
+    aiActionRunning = true;
+
+    const confirmed = await pulseConfirm({
+
+      title: "Effacer la mémoire de PULSE ?",
+
+      message:
+        "Tous les souvenirs personnels enregistrés seront supprimés de la mémoire active.",
+
+      confirmText: "Effacer",
+
+      danger: true
+
+    });
+
+    if (
+      currentUser !== account ||
+      owner !== account ||
+      syncBlocked
+    ) return true;
+
+    if (!confirmed) {
+
+      addMessage("assistant", "Suppression annulée.");
+
+      return true;
+
+    }
+
+    data.aiMemory = [];
+
+    save(false);
+
+    addMessage(
+      "assistant",
+      "Ta mémoire personnelle a été vidée. Tes anciennes conversations restent dans ton historique."
+    );
+
+    return true;
+
+  }
+
+  // Enregistrer un souvenir
+
+  const match = question.match(
+    /^(?:retiens|souviens[- ]toi|rappelle[- ]toi|memorise|mémorise)\s+(?:que\s+)?(.+)$/i
+  );
+
+  if (!match) return false;
+
+  const fact = match[1].trim().slice(0, 300);
+
+  if (!fact) return false;
+
+  if (memory.some(
+    item => normalize(item.text) === normalize(fact)
+  )) {
+
+    addMessage(
+      "assistant",
+      "Cette information est déjà présente dans ma mémoire."
+    );
+
+    return true;
+
+  }
+
+  if (memory.length >= 50) {
+
+    addMessage(
+      "assistant",
+      "Ma mémoire est pleine. Tu peux consulter ou effacer tes souvenirs."
+    );
+
+    return true;
+
+  }
+
+  const account = currentUser;
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+
+    title: "Enregistrer ce souvenir ?",
+
+    message:
+      fact +
+      "\n\nCette information sera sauvegardée et pourra être transmise à Groq lors de tes prochaines demandes.",
+
+    confirmText: "Mémoriser",
+
+    danger: false
+
+  });
+
+  if (
+    currentUser !== account ||
+    owner !== account ||
+    syncBlocked
+  ) return true;
+
+  if (!confirmed) {
+
+    addMessage(
+      "assistant",
+      "Information non enregistrée dans ma mémoire."
+    );
+
+    return true;
+
+  }
+
+  getAiMemory().push({
+
+    id: id(),
+
+    text: fact,
+
+    createdAt: new Date().toISOString()
+
+  });
+
+  save(false);
+
+  addMessage(
+    "assistant",
+    "**✦ Mémoire mise à jour**\n\n" +
+    "Je retiendrai cette information :\n\n" +
+    fact +
+    "\n\nJe pourrai l'utiliser dans nos prochaines conversations."
+  );
+
+  return true;
+
+}
+
+
+
+// =========================================
+// PULSE AI - COMPREHENSION NATURELLE V2
+// =========================================
+
+function normalizeAiIntent(question) {
+
+  let q = normalize(question);
+
+  const corrections = [
+
+    // Organisation
+
+    [/\b(orginis|orginise|organis|organize|organisse|organnise|organis moi)\b/g, "organise"],
+
+    [/\b(planifi|planif|planifis|plannifie)\b/g, "planifie"],
+
+    [/\b(journe|journee|journer|journeee)\b/g, "journee"],
+
+    [/\b(demin|deman|deminain|dmain)\b/g, "demain"],
+
+    [/\b(semain|semaine|semene)\b/g, "semaine"],
+
+    [/\b(planing|plannig|planinng)\b/g, "planning"],
+
+    [/\b(creno|creneu|crenau)\b/g, "creneau"],
+
+    // Actions
+
+    [/\b(fai|fait|fe|fais)\b/g, "fais"],
+
+    [/\b(cre|creer|cree|cre moi)\b/g, "cree"],
+
+    [/\b(rajoute|ajout|ajoutte)\b/g, "ajoute"],
+
+    [/\b(prepar|preppare)\b/g, "prepare"],
+
+    // Donnees PULSE
+
+    [/\b(tach|tache|taches|tachs)\b/g, "taches"],
+
+    [/\b(obj|objectif|objectifs|objectife)\b/g, "objectifs"],
+
+    [/\b(evenment|evenemnt|evenement|evenements)\b/g, "evenements"],
+
+    [/\b(revis|reviser|revision|revisions)\b/g, "revisions"],
+
+    [/\b(cour|cours)\b/g, "cours"],
+
+    // Langage SMS
+
+    [/\bc koi\b/g, "quels sont"],
+
+    [/\bg koi\b/g, "qu'est-ce que j'ai"],
+
+    [/\bj ai koi\b/g, "qu'est-ce que j'ai"],
+
+    [/\bpr\b/g, "pour"],
+
+    [/\bmtn\b/g, "maintenant"],
+
+    [/\bauj\b/g, "aujourd'hui"],
+
+    [/\bstp\b/g, "s'il te plait"],
+
+    [/\bkoi\b/g, "quoi"],
+
+    [/\bnan\b/g, "non"]
+
+  ];
+
+  for (const [pattern, replacement] of corrections) {
+
+    q = q.replace(pattern, replacement);
+
+  }
+
+  return q.replace(/\s+/g, " ").trim();
+
+}
+
+
+function isAiPlanningRequest(question) {
+
+  const q = normalizeAiIntent(question);
+
+  const action =
+    /\b(organise|organiser|planifie|planifier|programme|prepare|amenage|cree|ajoute|trouve|fais|gere)\b/.test(q);
+
+  const planning =
+    /\b(journee|semaine|planning|agenda|creneau|creneaux|evenement|evenements|emploi du temps|revisions)\b/.test(q);
+
+  return action && planning;
+
+}
+
+function hasAiEventConflict(event, additional = []) {
+
+  const existing = [
+    ...(data.schoolSchedule || []),
+    ...(data.events || []),
+    ...additional
+  ];
+
+  return existing.some(item =>
+
+    item.date === event.date &&
+
+    String(item.status || "")
+      .toUpperCase() !== "CANCELLED" &&
+
+    item.time < event.endTime &&
+
+    (item.endTime || "23:59") > event.time
+
+  );
+
+}
+
+
+
+  // PULSE AI - Indicateur de réflexion
+
+function showAiThinking() {
+
+  hideAiThinking();
+
+  const indicator = document.createElement("div");
+
+  indicator.id = "pulseAiThinking";
+  indicator.className = "pulse-ai-thinking";
+  indicator.setAttribute("role", "status");
+
+  indicator.innerHTML = `
+    <div class="pulse-thinking-orb"></div>
+
+    <div class="pulse-thinking-content">
+
+      <strong>
+        PULSE réfléchit
+        <span class="pulse-thinking-dots">
+          <i>.</i><i>.</i><i>.</i>
+        </span>
+      </strong>
+
+      <small>Préparation de ta réponse</small>
+
+    </div>
+  `;
+
+  messages.appendChild(indicator);
+
+  messages.scrollTop = messages.scrollHeight;
+
+}
+
+function hideAiThinking() {
+
+  document.getElementById("pulseAiThinking")?.remove();
+
+}
+
+// =========================================
+// PULSE AI - VISION
+// =========================================
+
+let pulseAiPendingImage = null;
+let pulseAiImageOwner = null;
+let pulseAiImageLoading = false;
+let pulseAiImageVersion = 0;
+
+const visionAttach = document.getElementById("pulseAiAttach");
+const visionInput = document.getElementById("pulseAiImageInput");
+const visionPreview = document.getElementById("pulseAiImagePreview");
+const visionPhoto = document.getElementById("pulseAiPreviewImage");
+const visionRemove = document.getElementById("pulseAiRemoveImage");
+
+function clearPulseAiImage() {
+
+  pulseAiImageVersion++;
+  pulseAiPendingImage = null;
+  pulseAiImageOwner = null;
+  pulseAiImageLoading = false;
+
+  visionInput.value = "";
+  visionPhoto.removeAttribute("src");
+  visionPreview.hidden = true;
+  visionAttach.disabled = false;
+
+}
+
+visionAttach.addEventListener("click", () => {
+
+  if (!currentUser || syncBlocked || pulseAiImageLoading) return;
+
+  visionInput.click();
+
+});
+
+visionRemove.addEventListener("click", clearPulseAiImage);
+
+visionInput.addEventListener("change", async () => {
+
+  const file = visionInput.files?.[0];
+
+  if (!file || !currentUser || syncBlocked) return;
+
+  clearPulseAiImage();
+
+  const imageOwner = currentUser;
+  const version = pulseAiImageVersion;
+
+  if (!file.type.startsWith("image/")) {
+    toast("Sélectionne une image valide.");
+    return;
+  }
+
+  if (file.size > 20000000) {
+    toast("Cette photo est trop volumineuse.");
+    return;
+  }
+
+  pulseAiImageLoading = true;
+  visionAttach.disabled = true;
+
+  const url = URL.createObjectURL(file);
+
+  try {
+
+    const photo = new Image();
+
+    await new Promise((resolve, reject) => {
+      photo.onload = resolve;
+      photo.onerror = reject;
+      photo.src = url;
+    });
+
+    const ratio = Math.min(
+      1,
+      1600 / Math.max(photo.width, photo.height)
+    );
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = Math.max(1, Math.round(photo.width * ratio));
+    canvas.height = Math.max(1, Math.round(photo.height * ratio));
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.drawImage(
+      photo,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    const compressed = canvas.toDataURL("image/jpeg", 0.85);
+
+    if (compressed.length > 4000000) {
+      throw new Error("Image trop volumineuse");
+    }
+
+    if (
+      currentUser !== imageOwner ||
+      syncBlocked ||
+      version !== pulseAiImageVersion
+    ) return;
+
+    pulseAiPendingImage = compressed;
+    pulseAiImageOwner = imageOwner;
+
+    visionPhoto.src = compressed;
+    visionPreview.hidden = false;
+
+  } catch (error) {
+
+    if (version === pulseAiImageVersion) {
+      clearPulseAiImage();
+      toast("Impossible de lire cette photo.");
+    }
+
+  } finally {
+
+    URL.revokeObjectURL(url);
+
+    if (version === pulseAiImageVersion) {
+      pulseAiImageLoading = false;
+      visionAttach.disabled = false;
+    }
+
+  }
+
+});
+
+// PULSE AI - Envoi Vision
+
+async function sendPulseVision(question, image) {
+
+  const visionOwner = currentUser;
+
+  aiActionRunning = true;
+
+  clearPulseAiImage();
+  input.value = "";
+
+  try {
+
+    addMessage("user", question);
+
+const photoMessage = messages.lastElementChild;
+
+if (photoMessage) {
+
+  const photo = document.createElement("img");
+
+  photo.src = image;
+  photo.className = "pulse-ai-chat-photo";
+  photo.alt = "Photo jointe";
+
+  photo.addEventListener("click", () => {
+
+    const dialog = document.createElement("dialog");
+    dialog.className = "pulse-ai-photo-dialog";
+
+    const fullPhoto = document.createElement("img");
+    fullPhoto.src = image;
+    fullPhoto.alt = "Photo agrandie";
+
+    dialog.appendChild(fullPhoto);
+
+    dialog.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+
+  });
+
+  photoMessage.prepend(photo);
+
+}
+
+    const visionChatId = activeChatId;
+
+    showAiThinking();
+
+    const { data: result, error } =
+      await supabaseClient.functions.invoke(
+        "pulse-ai",
+        {
+          body: {
+            message: question,
+            image: image
+          }
+        }
+      );
+
+    if (
+      currentUser !== visionOwner ||
+      syncBlocked ||
+      activeChatId !== visionChatId
+    ) return;
+
+    hideAiThinking();
+
+    if (error || !result?.success || !result?.answer) {
+
+      addMessage(
+        "assistant",
+        "Impossible d'analyser cette photo. Réessaie dans quelques instants."
+      );
+
+      return;
+
+    }
+
+    addMessage(
+      "assistant",
+      result.answer,
+      "groq"
+    );
+
+  } catch (error) {
+
+    console.warn("PULSE AI Vision :", error);
+
+    if (currentUser === visionOwner && !syncBlocked) {
+
+      addMessage(
+        "assistant",
+        "Une erreur est survenue pendant l'analyse de la photo."
+      );
+
+    }
+
+  } finally {
+
+    hideAiThinking();
+    aiActionRunning = false;
+
+  }
+
+}
+
 async function sendMessage(text) {
-  const question = String(text).trim().slice(0, 500);
+
+  if (pulseAiImageLoading) {
+    toast("La photo est en cours de préparation.");
+    return;
+  }
+
+  const attachedImage =
+    pulseAiImageOwner === currentUser && owner === currentUser
+      ? pulseAiPendingImage
+      : null;
+
+  const question =
+    String(text).trim().slice(0, 500) ||
+    (attachedImage ? "Analyse cette image." : "");
 
   if (!question || !currentUser || syncBlocked) return;
   if (typingTimer !== null || aiActionRunning) return;
 
   if (owner !== currentUser) resetChat();
 
-  addMessage("user", question);
+if (attachedImage) {
+
+  await sendPulseVision(question, attachedImage);
+  return;
+
+}
+
+addMessage("user", question);
   input.value = "";
 
   const actionOwner = currentUser;
 
   try {
+
+    // PULSE AI - Memoire personnelle
+
+if (await handleAiMemory(question)) {
+  return;
+}
 
 
     // PULSE AI - Création de notes et objectifs
@@ -10020,7 +11956,190 @@ if (eventMatch && !/^(?:ajoute|ajouter|cree|creer)\s+(?:un\s+|une\s+)?(?:tache|n
       return;
     }
 
-    addMessage("assistant", getAnswer(question));
+    
+// PULSE AI 2.0 - Moteur hybride
+
+const understoodQuestion =
+  normalizeAiIntent(question);
+
+const localAnswer =
+  getAnswer(understoodQuestion);
+
+const agentRequest =
+
+  /\b(ajoute|cree|prepare|organise|genere|fais)\b/
+    .test(understoodQuestion)
+
+  &&
+
+  /\b(taches|objectifs)\b/
+    .test(understoodQuestion);
+
+    // PULSE AI - Priorité à la mémoire personnelle
+
+const memoryRequest =
+  /\b(prefere|preferes|preference|preferences|habitude|habitudes|souvenir|souviens|retenu|aime|aimes)\b/
+    .test(understoodQuestion);
+
+// PULSE AI 3.0 - Routage intelligent
+
+const personalDataRequest =
+  /\b(mon|ma|mes|j'ai|je dois|me reste)\b/
+    .test(understoodQuestion);
+
+const generalRequest =
+  /\b(explique|explik|xplique|comment|pourquoi|definition|conseils|apprendre|redige|ecris)\b/
+    .test(understoodQuestion);
+
+const personalDataTopic =
+  /\b(cours|planning|agenda|taches|objectifs|notes|solde|budget|depenses|revenus|productivite|sessions|evenements|devoirs)\b/
+    .test(understoodQuestion);
+
+const localFollowUp =
+  Boolean(aiContext.topic) &&
+  /^(et demain|et hier|et aujourd'hui|et apres-demain)[\s?!]*$/
+    .test(understoodQuestion);
+
+const localDataRequest =
+  (personalDataRequest && personalDataTopic) ||
+  localFollowUp;
+
+const needsAI =
+  generalRequest ||
+  memoryRequest ||
+  agentRequest ||
+  isAiPlanningRequest(question) ||
+  !localDataRequest ||
+  localAnswer.startsWith(
+    "Je ne sais pas encore répondre à cette demande."
+  );
+
+if (!needsAI) {
+
+  addMessage("assistant", localAnswer);
+
+} else {
+
+  aiActionRunning = true;
+
+  showAiThinking();
+
+  const requestChatId = activeChatId;
+
+  // PULSE AI - Mémoire conversationnelle
+
+const currentChat = (data.aiConversations || [])
+  .find(chat => chat.id === requestChatId);
+
+const chatMessages = currentChat?.messages || [];
+
+const history = [];
+
+for (let i = 1; i < chatMessages.length - 1; i++) {
+
+  const previous = chatMessages[i - 1];
+  const answer = chatMessages[i];
+
+  if (
+    previous.role === "user" &&
+    answer.role === "assistant" &&
+    answer.source === "groq"
+  ) {
+
+    history.push({
+      role: "user",
+      content: String(previous.text).slice(0, 2000)
+    });
+
+    history.push({
+      role: "assistant",
+      content: String(answer.text).slice(0, 2000)
+    });
+
+  }
+
+}
+
+const recentHistory = history.slice(-12);
+
+  try {
+
+    const { data: result, error } =
+      await supabaseClient.functions.invoke(
+        "pulse-ai",
+        {
+          body: {
+  message: question,
+  history: recentHistory,
+
+  memory: getAiMemory()
+  .slice(-50)
+  .map(item => item.text),
+
+  planning: isAiPlanningRequest(question)
+    ? getAiPlanningContext()
+    : null
+}
+        }
+      );
+
+    if (
+      currentUser !== actionOwner ||
+      owner !== actionOwner ||
+      activeChatId !== requestChatId ||
+      syncBlocked
+    ) return;
+
+    if (error) throw error;
+
+    if (!result?.success || !result?.answer) {
+      throw new Error(
+        result?.error || "Réponse indisponible."
+      );
+    }
+
+    hideAiThinking();
+
+const actionHandled = await handleAiActions(
+  result.answer,
+  actionOwner,
+  requestChatId
+);
+
+if (!actionHandled) {
+
+  addMessage(
+    "assistant",
+    result.answer,
+    "groq"
+  );
+
+}
+
+  } catch (error) {
+
+    console.error("PULSE AI 2.0 :", error);
+
+    hideAiThinking();
+
+    if (
+      currentUser === actionOwner &&
+      owner === actionOwner &&
+      activeChatId === requestChatId &&
+      !syncBlocked
+    ) {
+
+      addMessage(
+        "assistant",
+        "Mon moteur intelligent est temporairement indisponible. Réessaie dans quelques instants."
+      );
+
+    }
+
+  }
+
+}
+
 
   } catch (error) {
     console.error("PULSE AI :", error);
@@ -10034,6 +12153,7 @@ if (eventMatch && !/^(?:ajoute|ajouter|cree|creer)\s+(?:un\s+|une\s+)?(?:tache|n
 
   } finally {
     aiActionRunning = false;
+    hideAiThinking();
   }
 }
 
@@ -10053,7 +12173,12 @@ if (eventMatch && !/^(?:ajoute|ajouter|cree|creer)\s+(?:un\s+|une\s+)?(?:tache|n
 
   document.querySelectorAll("[data-ai-prompt]").forEach(button => {
     button.addEventListener("click", () => {
-      sendMessage(button.dataset.aiPrompt);
+      if (pulseAiPendingImage || pulseAiImageLoading) {
+  toast("Envoie ou retire ta photo avant d'utiliser une suggestion.");
+  return;
+}
+
+sendMessage(button.dataset.aiPrompt);
     });
   });
 
@@ -10703,3 +12828,184 @@ if (navigator.vibrate) {
   }
 
 })();
+
+
+// ========================================
+// PULSE - ÉcoleDirecte AUTO SYNC V2
+// ========================================
+
+let schoolAutoSyncLastAttempt = 0;
+let schoolAutoSyncOwner = null;
+
+async function autoSyncEcoleDirecte(force = false) {
+
+  if (!currentUser || syncBlocked ||
+      schoolRequestRunning || document.hidden ||
+      !navigator.onLine) return;
+
+  const userId = currentUser.id;
+
+  if (schoolAutoSyncOwner !== userId) {
+    schoolAutoSyncOwner = userId;
+    schoolAutoSyncLastAttempt = 0;
+  }
+
+
+
+  const now = Date.now();
+
+  const minimumDelay = force
+  ? 30000
+  : 600000;
+
+  if (now - schoolAutoSyncLastAttempt < minimumDelay) {
+    return;
+  }
+
+  schoolAutoSyncLastAttempt = now;
+
+  try {
+
+    const previousSchedule = JSON.stringify(
+      data.schoolSchedule || []
+    );
+
+    const success = await syncEcoleDirecteEvents();
+
+    if (currentUser?.id !== userId ||
+        syncBlocked || !success) return;
+
+    const newSchedule = JSON.stringify(
+      data.schoolSchedule || []
+    );
+
+    if (previousSchedule !== newSchedule) {
+
+      save();
+
+      toast("Emploi du temps actualisé automatiquement.");
+
+    }
+
+  } catch (error) {
+
+    console.warn("PULSE - ÉcoleDirecte Auto Sync", error);
+
+  }
+
+}
+
+// Synchronisation toutes les 5 minutes
+
+setInterval(() => {
+  autoSyncEcoleDirecte();
+}, 600000);
+
+// Synchronisation au retour dans PULSE
+
+document.addEventListener("visibilitychange", () => {
+
+  if (!document.hidden) {
+    autoSyncEcoleDirecte(true);
+  }
+
+});
+
+// Synchronisation au retour de la connexion Internet
+
+window.addEventListener("online", () => {
+  autoSyncEcoleDirecte(true);
+});
+
+// Réouverture de la page
+
+window.addEventListener("pageshow", () => {
+  autoSyncEcoleDirecte(true);
+});
+
+window.addEventListener("focus", () => {
+  autoSyncEcoleDirecte(true);
+});
+
+// ========================================
+// PULSE - Notifications scolaires serveur
+// ========================================
+
+var schoolServerNotifications = [];
+var schoolNotificationsOwner = null;
+var schoolNotificationsRunning = false;
+
+async function syncSchoolNotifications() {
+
+  if (!currentUser || syncBlocked ||
+      schoolNotificationsRunning ||
+      !navigator.onLine) return;
+
+  const userId = currentUser.id;
+
+  schoolNotificationsRunning = true;
+
+  try {
+
+    const { data: rows, error } = await supabaseClient
+      .from("ecoledirecte_notifications")
+      .select("id,title,message,created_at,read_at")
+      .eq("user_id", userId)
+.is("dismissed_at", null)
+.order("created_at", { ascending: false })
+.limit(200);
+
+    if (error) throw error;
+
+    if (currentUser?.id !== userId ||
+        syncBlocked) return;
+
+    schoolNotificationsOwner = userId;
+
+    schoolServerNotifications = (rows || []).map(n => ({
+      id: n.id,
+      title: n.title,
+      message: n.message,
+      type: "event",
+      date: n.created_at,
+      read: Boolean(n.read_at)
+    }));
+
+    renderNotifications();
+
+  } catch (error) {
+
+    console.warn("PULSE - Notifications scolaires", error);
+
+  } finally {
+
+    schoolNotificationsRunning = false;
+
+  }
+
+}
+
+function getSchoolNotifications() {
+
+  if (!currentUser || syncBlocked ||
+      schoolNotificationsOwner !== currentUser.id) {
+    return [];
+  }
+
+  return schoolServerNotifications || [];
+
+}
+
+setInterval(() => {
+  if (!document.hidden) {
+    syncSchoolNotifications();
+  }
+}, 30000);
+
+window.addEventListener("focus", () => {
+  syncSchoolNotifications();
+});
+
+window.addEventListener("online", () => {
+  syncSchoolNotifications();
+});

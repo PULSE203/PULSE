@@ -2202,13 +2202,42 @@ Ton assistant personnel intelligent
       </button>
     </div>
 
-    <form id="pulseAiForm" class="pulse-ai-form">
+    <div id="pulseAiImagePreview" class="pulse-ai-image-preview" hidden>
+
+  <img id="pulseAiPreviewImage" alt="Photo sélectionnée">
+
+  <div class="pulse-ai-image-info">
+    <strong>Photo jointe</strong>
+    <small>Envoyée à Groq lors de la validation</small>
+  </div>
+
+  <button type="button" id="pulseAiRemoveImage"
+    aria-label="Retirer la photo">
+    <i data-lucide="x"></i>
+  </button>
+
+</div>
+
+<input type="file"
+  id="pulseAiImageInput"
+  accept="image/*"
+  hidden>
+
+<form id="pulseAiForm" class="pulse-ai-form">
+
+  <button type="button"
+    id="pulseAiAttach"
+    aria-label="Ajouter une photo"
+    title="Ajouter une photo">
+
+    <i data-lucide="plus"></i>
+
+  </button>
       <input
         id="pulseAiInput"
         placeholder="Demande quelque chose à PULSE..."
         autocomplete="off"
         maxlength="500"
-        required
       >
 
       <button type="submit" aria-label="Envoyer">
@@ -2255,7 +2284,7 @@ Ton assistant personnel intelligent
 
 
     <p class="pulse-ai-disclaimer">
-      Assistant local · Dictée vocale via Groq
+      PULSE AI 2.0 · Intelligence hybride via Groq
     </p>
 
   </div>

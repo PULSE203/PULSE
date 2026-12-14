@@ -10664,3 +10664,698 @@ body::before {
     animation: none;
   }
 }
+
+
+
+/* =========================================
+   PULSE AI 2.0 - PREMIUM CHAT INTERFACE
+========================================= */
+
+#page-ai .pulse-ai-container {
+  width: 100%;
+  max-width: 1400px;
+  height: calc(100dvh - 130px);
+  min-height: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+#pulseAiMessages {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  overflow-y: auto;
+  padding: 24px 12px;
+  scroll-behavior: auto;
+}
+
+#page-ai .pulse-ai-message {
+  margin-bottom: 28px;
+}
+
+#page-ai .pulse-ai-message.assistant {
+  width: 100%;
+  max-width: 100%;
+}
+
+#page-ai .pulse-ai-message.assistant .pulse-ai-bubble {
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+#page-ai .pulse-ai-message.user .pulse-ai-bubble {
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 14px 20px;
+  border-radius: 20px 20px 5px 20px;
+}
+
+#page-ai .pulse-ai-message-name {
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+#page-ai .pulse-ai-bubble strong {
+  font-weight: 700;
+}
+
+#page-ai .pulse-ai-bubble .ai-heading {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+
+#page-ai .pulse-ai-bubble code {
+  background: rgba(139, 92, 246, 0.12);
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 0.9em;
+}
+
+/* Masquer les suggestions pendant une discussion */
+
+#page-ai:has(.pulse-ai-message.user) [data-ai-prompt] {
+  display: none !important;
+}
+
+#page-ai .pulse-ai-form {
+  flex-shrink: 0;
+  margin-top: 12px;
+  border-radius: 22px;
+}
+
+#page-ai .pulse-ai-copy {
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+
+#page-ai .pulse-ai-copy:hover {
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+
+  #page-ai .pulse-ai-container {
+    height: calc(100dvh - 150px);
+    min-height: 350px;
+  }
+
+  #pulseAiMessages {
+    padding: 16px 4px;
+  }
+
+  #page-ai .pulse-ai-message.assistant .pulse-ai-bubble {
+    font-size: 15px;
+    line-height: 1.75;
+  }
+
+  #page-ai .pulse-ai-bubble .ai-heading {
+    font-size: 17px;
+  }
+
+}
+
+
+
+/* =========================================
+   PULSE AI - HISTORIQUE 2.0
+========================================= */
+
+.pulse-ai-history-dialog {
+  width: min(620px, 94vw) !important;
+  max-height: 85dvh !important;
+  box-sizing: border-box;
+  overflow: hidden !important;
+}
+
+.pulse-ai-history-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ai-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-history-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.ai-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.ai-history-list {
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 3px;
+}
+
+.ai-history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(148,163,184,0.12);
+  background: rgba(148,163,184,0.05);
+  border-radius: 14px;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.ai-history-row:hover {
+  background: rgba(99,102,241,0.08);
+}
+
+.ai-history-row.selected {
+  background: rgba(139,92,246,0.14);
+  border-color: #8b5cf6;
+}
+
+.ai-history-checkbox {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  accent-color: #8b5cf6;
+  cursor: pointer;
+}
+
+.ai-history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 6px;
+}
+
+.ai-history-open strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ai-history-open small {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.ai-history-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148,163,184,0.12);
+}
+
+.ai-history-delete {
+  background: rgba(239,68,68,0.15);
+  border: 1px solid rgba(239,68,68,0.3);
+  color: #f87171;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-history-delete:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ai-history-empty {
+  text-align: center;
+  opacity: 0.6;
+  padding: 30px 10px;
+}
+
+@media (max-width: 600px) {
+
+  .pulse-ai-history-dialog {
+    padding: 16px !important;
+  }
+
+  .ai-history-header h2 {
+    font-size: 18px;
+  }
+
+  .ai-history-row {
+    padding: 10px;
+  }
+
+}
+
+
+/* =========================================
+   PULSE AI - THINKING ANIMATION
+========================================= */
+
+.pulse-ai-thinking {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 4px;
+  margin-bottom: 20px;
+  animation: pulseThinkingEnter 0.25s ease;
+}
+
+.pulse-thinking-orb {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle at 65% 30%,
+    #b4eaff,
+    #3975ef 45%,
+    #6342cd
+  );
+
+  animation: pulseThinkingGlow 1.5s ease-in-out infinite;
+}
+
+.pulse-thinking-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pulse-thinking-content strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #a5b4fc;
+}
+
+.pulse-thinking-content small {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.pulse-thinking-dots i {
+  font-style: normal;
+  animation: pulseThinkingDot 1.4s infinite;
+}
+
+.pulse-thinking-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.pulse-thinking-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes pulseThinkingGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 10px rgba(99,102,241,0.3);
+  }
+
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 25px rgba(99,102,241,0.7);
+  }
+}
+
+@keyframes pulseThinkingDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+
+@keyframes pulseThinkingEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ai-thinking,
+  .pulse-thinking-orb,
+  .pulse-thinking-dots i {
+    animation: none;
+  }
+}
+
+
+/* =========================================
+   PULSE AI - AGENT ACTION CARDS
+========================================= */
+
+.pulse-agent-card {
+  width: 100%;
+  max-width: 680px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 22px;
+  margin: 16px 0 24px;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 20px;
+  background: linear-gradient(
+    145deg,
+    rgba(139, 92, 246, 0.08),
+    rgba(100, 116, 139, 0.05)
+  );
+  animation: pulseAgentEnter 0.35s ease;
+}
+
+.pulse-agent-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+  color: #a5b4fc;
+  margin: 0 0 14px;
+}
+
+.pulse-agent-intro {
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pulse-agent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pulse-agent-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(148, 163, 184, 0.05);
+  border-radius: 14px;
+}
+
+.pulse-agent-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(139, 92, 246, 0.15);
+  color: #a5b4fc;
+}
+
+.pulse-agent-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.pulse-agent-content {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pulse-agent-content strong {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pulse-agent-content small {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+.pulse-agent-status {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.75;
+  margin: 18px 0;
+}
+
+.pulse-agent-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pulse-agent-buttons button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pulse-agent-approve {
+  border: none;
+  background: #6366f1;
+  color: white;
+}
+
+.pulse-agent-approve:hover {
+  background: #4f46e5;
+}
+
+.pulse-agent-cancel {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: inherit;
+}
+
+.pulse-agent-cancel:hover {
+  background: rgba(148, 163, 184, 0.1);
+}
+
+.pulse-agent-card.approved {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.pulse-agent-card.approved .pulse-agent-status {
+  color: #22c55e;
+}
+
+.pulse-agent-card.cancelled {
+  opacity: 0.65;
+}
+
+@keyframes pulseAgentEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+
+  .pulse-agent-card {
+    padding: 15px;
+    border-radius: 16px;
+  }
+
+  .pulse-agent-row {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .pulse-agent-content strong {
+    font-size: 13px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-agent-card {
+    animation: none;
+  }
+}
+
+
+/* =========================================
+   PULSE AI - VISION
+========================================= */
+
+#pulseAiAttach {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#pulseAiAttach:hover {
+  background: rgba(167, 139, 250, 0.25);
+  transform: scale(1.05);
+}
+
+#pulseAiInput {
+  min-width: 0;
+  flex: 1;
+}
+
+.pulse-ai-image-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  border-radius: 16px;
+  background: rgba(167, 139, 250, 0.07);
+}
+
+.pulse-ai-image-preview[hidden],
+#pulseAiImageInput[hidden] {
+  display: none !important;
+}
+
+#pulseAiPreviewImage {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.pulse-ai-image-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pulse-ai-image-info strong {
+  font-size: 13px;
+}
+
+.pulse-ai-image-info small {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+#pulseAiRemoveImage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  cursor: pointer;
+}
+
+#pulseAiRemoveImage:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+@media (max-width: 600px) {
+  #pulseAiAttach {
+    width: 34px;
+    height: 34px;
+  }
+
+  #pulseAiPreviewImage {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+/* PULSE AI - Photos dans les conversations */
+
+.pulse-ai-chat-photo {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  cursor: zoom-in;
+  transition: opacity 0.2s ease;
+}
+
+.pulse-ai-chat-photo:hover {
+  opacity: 0.85;
+}
+
+.pulse-ai-photo-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 12px;
+  max-width: 95vw;
+  max-height: 95vh;
+  background: #101827;
+  border: none;
+  border-radius: 18px;
+  cursor: zoom-out;
+}
+
+.pulse-ai-photo-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+}
+
+.pulse-ai-photo-dialog img {
+  display: block;
+  max-width: 85vw;
+  max-height: 85vh;
+  object-fit: contain;
+  border-radius: 12px;
+}
