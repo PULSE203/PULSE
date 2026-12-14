@@ -9220,3 +9220,1115 @@ line-clamp: 3;
   height: 220px;
   min-width: 0;
 }
+
+/* =========================================
+   PULSE AI - PREMIUM INTERFACE
+========================================= */
+
+.pulse-ai-container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 26px;
+  background: linear-gradient(145deg, #111c30, #0b1322);
+  border: 1px solid rgba(148, 163, 184, .14);
+  border-radius: 24px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, .2);
+}
+
+.pulse-ai-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+}
+
+.pulse-ai-logo {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: white;
+  box-shadow: 0 0 25px rgba(79, 70, 229, .3);
+}
+
+.pulse-ai-logo svg {
+  width: 29px;
+  height: 29px;
+}
+
+.pulse-ai-header h2 {
+  margin: 0 0 5px;
+  font-size: 23px;
+  color: #f8fafc;
+}
+
+.pulse-ai-header p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.pulse-ai-beta {
+  margin-left: auto;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: rgba(99, 102, 241, .13);
+  color: #a5b4fc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.pulse-ai-messages {
+  height: clamp(240px, 45vh, 500px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 25px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+.pulse-ai-message {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-width: 85%;
+  animation: pulseAiAppear .25s ease;
+}
+
+.pulse-ai-message.user {
+  align-self: flex-end;
+}
+
+.pulse-ai-message.assistant {
+  align-self: flex-start;
+}
+
+.pulse-ai-message-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pulse-ai-message.user .pulse-ai-message-name {
+  text-align: right;
+}
+
+.pulse-ai-bubble {
+  padding: 15px 18px;
+  border-radius: 17px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pulse-ai-message.assistant .pulse-ai-bubble {
+  background: #172338;
+  border: 1px solid rgba(148, 163, 184, .1);
+  color: #e2e8f0;
+  border-top-left-radius: 5px;
+}
+
+.pulse-ai-message.user .pulse-ai-bubble {
+  background: linear-gradient(135deg, #2563eb, #4338ca);
+  color: white;
+  border-top-right-radius: 5px;
+}
+
+.pulse-ai-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.pulse-ai-suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px;
+  border-radius: 13px;
+  background: rgba(148, 163, 184, .05);
+  border: 1px solid rgba(148, 163, 184, .13);
+  color: #cbd5e1;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.pulse-ai-suggestions button:hover {
+  background: rgba(59, 130, 246, .12);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.pulse-ai-suggestions svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #60a5fa;
+}
+
+.pulse-ai-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: #080f1c;
+  border: 1px solid #26354d;
+  border-radius: 17px;
+  transition: .2s ease;
+}
+
+.pulse-ai-form:focus-within {
+  border-color: #3b82f6;
+  box-shadow: 0 0 20px rgba(59, 130, 246, .1);
+}
+
+.pulse-ai-form input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: #f8fafc;
+  padding: 12px;
+  font-size: 14px;
+}
+
+.pulse-ai-form button {
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #6366f1);
+  color: white;
+  cursor: pointer;
+}
+
+.pulse-ai-form button:hover {
+  filter: brightness(1.15);
+}
+
+.pulse-ai-form button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.pulse-ai-disclaimer {
+  text-align: center;
+  font-size: 11px;
+  color: #94a3b8;
+  margin: 14px 0 0;
+}
+
+@keyframes pulseAiAppear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .pulse-ai-container {
+    padding: 15px;
+    border-radius: 18px;
+  }
+
+  .pulse-ai-logo {
+    width: 45px;
+    height: 45px;
+    border-radius: 13px;
+  }
+
+  .pulse-ai-header {
+    gap: 10px;
+  }
+
+  .pulse-ai-header h2 {
+    font-size: 19px;
+  }
+
+  .pulse-ai-header p {
+    font-size: 11px;
+  }
+
+  .pulse-ai-messages {
+    height: 35vh;
+  }
+
+  .pulse-ai-message {
+    max-width: 93%;
+  }
+
+  .pulse-ai-suggestions button {
+    padding: 10px;
+    font-size: 11px;
+  }
+
+  .pulse-ai-form input {
+    font-size: 16px;
+  }
+}
+
+/* PULSE AI V2 */
+
+.pulse-ai-new-chat {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(148, 163, 184, .06);
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 12px;
+  transition: .2s ease;
+}
+
+.pulse-ai-new-chat:hover {
+  background: rgba(59, 130, 246, .15);
+  border-color: #3b82f6;
+  color: white;
+}
+
+.pulse-ai-new-chat svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pulse-ai-beta {
+  margin-left: 0;
+}
+
+.pulse-ai-bubble.typing::after {
+  content: "▍";
+  color: #818cf8;
+  animation: pulseAiBlink .7s infinite;
+}
+
+@keyframes pulseAiBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .pulse-ai-new-chat span {
+    display: none;
+  }
+
+  .pulse-ai-new-chat {
+    padding: 10px;
+  }
+
+  .pulse-ai-beta {
+    display: none;
+  }
+}
+
+/* PULSE AI - Historique Premium */
+
+.pulse-ai-history-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  margin-left: auto;
+  border: 1px solid #2b3b54;
+  border-radius: 12px;
+  background: #182337;
+  color: #cbd5e1;
+  font-size: 12px;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.pulse-ai-history-btn:hover {
+  background: #233550;
+  border-color: #5278db;
+  color: white;
+}
+
+.pulse-ai-history-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: min(520px, 92vw) !important;
+  max-height: 75dvh !important;
+  padding: 28px !important;
+  background: #111b2c !important;
+  border: 1px solid #30415b !important;
+  border-radius: 24px !important;
+  box-shadow: 0 25px 100px #0009;
+  color: #f1f5f9 !important;
+  overflow-y: auto;
+}
+
+.pulse-ai-history-dialog::backdrop {
+  background: rgba(3, 7, 18, .72);
+  backdrop-filter: blur(7px);
+}
+
+.pulse-ai-history-dialog h2 {
+  font-size: 21px;
+  font-weight: 700;
+  margin: 0 0 24px;
+}
+
+.pulse-ai-history-dialog > div {
+  padding: 8px;
+  background: #182438;
+  border: 1px solid #293951;
+  border-radius: 14px;
+  transition: .2s ease;
+}
+
+.pulse-ai-history-dialog > div:hover {
+  background: #20304a;
+  border-color: #4263a0;
+}
+
+.pulse-ai-history-dialog .text-btn {
+  color: #e2e8f0;
+  font-size: 13px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.pulse-ai-history-dialog .delete-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ef444412;
+  color: #f87171;
+  font-size: 20px;
+}
+
+.pulse-ai-history-dialog .delete-btn:hover {
+  background: #ef444433;
+}
+
+.pulse-ai-history-dialog > button {
+  width: 100%;
+  margin-top: 20px;
+  padding: 13px;
+  background: #22314a;
+  border: 1px solid #344762;
+  border-radius: 12px;
+}
+
+@media (max-width: 768px) {
+  .pulse-ai-history-btn {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .pulse-ai-history-dialog {
+    padding: 20px !important;
+  }
+}
+
+/* PULSE AI - Actions des messages */
+
+.pulse-ai-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.pulse-ai-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #8495ae;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.pulse-ai-copy:hover {
+  background: rgba(70, 155, 255, .08);
+  border-color: rgba(70, 155, 255, .2);
+  color: #69adff;
+}
+
+.pulse-ai-copy:active {
+  transform: scale(.95);
+}
+
+/* PULSE AI - Bouton Stop */
+
+.ai-stop {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  background: #469bff !important;
+  cursor: pointer;
+}
+
+.ai-stop-square {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-radius: 3px;
+}
+
+.ai-stop:hover {
+  background: #287ee5 !important;
+}
+
+/* =================================
+   PULSE MOTION - INTELLIGENCE CORE
+================================= */
+
+.pulse-ai-logo.pulse-orb {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  isolation: isolate;
+}
+
+.pulse-orb-core {
+  position: absolute;
+  inset: 14px;
+  border-radius: 45% 55% 60% 40%;
+  background: radial-gradient(
+    circle at 30% 25%,
+    #ffffff 0%,
+    #8cddff 12%,
+    #469bff 32%,
+    #3548df 60%,
+    #101d55 100%
+  );
+  box-shadow:
+    0 0 25px #469bff99,
+    inset 0 0 12px #a5e5ff88;
+  animation: pulseCore 5s ease-in-out infinite;
+}
+
+.pulse-orb-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #469bff44,
+    transparent 70%
+  );
+  animation: pulseHalo 3s ease-in-out infinite;
+}
+
+.pulse-orb-ring {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #469bff55;
+  border-top-color: #b4e8ff;
+  border-radius: 50%;
+}
+
+.ring-one {
+  animation: pulseOrbit 5s linear infinite;
+}
+
+.ring-two {
+  inset: 0;
+  border-style: dashed;
+  border-color: #469bff44;
+  animation: pulseOrbit 12s linear infinite reverse;
+}
+
+.pulse-orb-particle {
+  position: absolute;
+  inset: 3px;
+  animation: pulseOrbit 4s linear infinite;
+}
+
+.pulse-orb-particle::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  width: 5px;
+  height: 5px;
+  background: #d6f4ff;
+  border-radius: 50%;
+  box-shadow: 0 0 12px 3px #469bff;
+}
+
+@keyframes pulseCore {
+  0%, 100% {
+    transform: rotate(0deg) scale(.92);
+    border-radius: 45% 55% 60% 40%;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.08);
+    border-radius: 60% 40% 45% 55%;
+  }
+}
+
+@keyframes pulseHalo {
+  0%, 100% {
+    transform: scale(.9);
+    opacity: .6;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+}
+
+@keyframes pulseOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Réaction pendant une réponse */
+
+#page-ai.ai-generating .pulse-orb-core {
+  animation-duration: 1.5s;
+  box-shadow:
+    0 0 35px #469bff,
+    inset 0 0 18px #ffffff99;
+}
+
+#page-ai.ai-generating .ring-one {
+  animation-duration: 1s;
+}
+
+#page-ai.ai-generating .pulse-orb-halo {
+  animation-duration: .8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-orb *,
+  .pulse-orb *::before {
+    animation: none !important;
+  }
+}
+
+/* PULSE - CINEMATIC INTRO */
+
+#pulseSplash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #080f1c;
+  overflow: hidden;
+  pointer-events: none;
+  animation: splashDisappear .5s 1.8s forwards;
+}
+
+.splash-visual {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 180px;
+  height: 180px;
+  transform: translate(-50%, -50%);
+}
+
+.splash-visual img {
+  position: absolute;
+  top: 35px;
+  left: 35px;
+  width: 110px;
+  height: 110px;
+  border-radius: 28px;
+  box-shadow: 0 0 35px #2785ff66;
+  animation: splashReveal .8s ease both;
+}
+
+.splash-aura {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 40%,
+    #176cff33,
+    transparent 40%
+  );
+  animation: splashReveal 1s ease both;
+}
+
+.splash-ring {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #469bff55;
+  border-top-color: #bde8ff;
+  border-radius: 50%;
+}
+
+.splash-ring-one {
+  animation: splashSpin 2s linear infinite;
+}
+
+.splash-ring-two {
+  inset: -10px;
+  border-style: dashed;
+  animation: splashSpin 5s linear infinite reverse;
+}
+
+.splash-title {
+  position: absolute;
+  top: calc(40% + 110px);
+  left: 0;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 42px;
+  letter-spacing: 12px;
+  animation: splashReveal .8s .2s both;
+}
+
+.splash-subtitle {
+  position: absolute;
+  top: calc(40% + 170px);
+  left: 0;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 6px;
+  color: #83baff;
+  animation: splashReveal .8s .4s both;
+}
+
+.splash-loader {
+  position: absolute;
+  top: calc(40% + 210px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 140px;
+  height: 3px;
+  background: #1b2b42;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.splash-loader span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg,#2785ff,#a6e5ff);
+  transform-origin: left;
+  animation: splashProgress 1.8s ease forwards;
+}
+
+@keyframes splashSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes splashReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes splashProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes splashDisappear {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pulseSplash {
+    display: none;
+  }
+}
+
+html:has(#pulseSplash:not(.splash-finished)),
+html:has(#pulseSplash:not(.splash-finished)) body {
+  overflow: hidden !important;
+}
+
+/* PULSE MOTION - PAGE TRANSITIONS */
+
+.page.active {
+  animation: pulsePageEnter .35s cubic-bezier(.16,1,.3,1) both;
+}
+
+@keyframes pulsePageEnter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page.active {
+    animation: none;
+  }
+}
+
+/* PULSE MOTION - STAGGERED CARDS */
+
+#page-dashboard.active .stat-card {
+  animation: pulseCardEnter .5s
+    cubic-bezier(.16,1,.3,1) both;
+}
+
+#page-dashboard.active .stat-card:nth-child(1) {
+  animation-delay: .05s;
+}
+
+#page-dashboard.active .stat-card:nth-child(2) {
+  animation-delay: .12s;
+}
+
+#page-dashboard.active .stat-card:nth-child(3) {
+  animation-delay: .19s;
+}
+
+#page-dashboard.active .stat-card:nth-child(4) {
+  animation-delay: .26s;
+}
+
+#page-dashboard.active .dashboard-day-grid {
+  animation: pulseCardEnter .6s .25s both;
+}
+
+#page-dashboard.active .news-panel {
+  animation: pulseCardEnter .6s .35s both;
+}
+
+#page-dashboard.active .dashboard-grid {
+  animation: pulseCardEnter .6s .45s both;
+}
+
+@keyframes pulseCardEnter {
+  from {
+    opacity: 0;
+    translate: 0 15px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #page-dashboard.active .stat-card,
+  #page-dashboard.active .dashboard-day-grid,
+  #page-dashboard.active .news-panel,
+  #page-dashboard.active .dashboard-grid {
+    animation: none;
+  }
+}
+
+/* PULSE MOTION - MICRO INTERACTIONS */
+
+.primary-btn,
+.secondary-btn,
+.quick-action,
+.nav-item {
+  transition:
+    transform .2s cubic-bezier(.16,1,.3,1),
+    background .2s ease,
+    box-shadow .2s ease,
+    border-color .2s ease,
+    filter .2s ease;
+}
+
+@media (hover: hover) {
+
+  .primary-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 25px #2785ff55;
+    filter: brightness(1.12);
+  }
+
+  .secondary-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+    border-color: #469bff;
+    box-shadow: 0 4px 18px #2785ff22;
+  }
+
+  .quick-action:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px #2785ff22;
+  }
+
+  .nav-item:hover {
+    transform: translateX(3px);
+  }
+}
+
+.primary-btn:not(:disabled):active,
+.secondary-btn:not(:disabled):active,
+.quick-action:active,
+.nav-item:active {
+  transform: scale(.96);
+  transition-duration: .08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary-btn,
+  .secondary-btn,
+  .quick-action,
+  .nav-item {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+/* PULSE MOTION - AI MESSAGES */
+
+.pulse-ai-message {
+  animation: pulseMessageEnter .4s
+    cubic-bezier(.16,1,.3,1) both;
+}
+
+@keyframes pulseMessageEnter {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.pulse-ai-bubble {
+  transition:
+    background .2s ease,
+    border-color .2s ease,
+    box-shadow .2s ease;
+}
+
+@media (hover: hover) {
+  .pulse-ai-message.assistant .pulse-ai-bubble:hover {
+    box-shadow: 0 0 22px #2785ff12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ai-message {
+    animation: none;
+  }
+
+  .pulse-ai-bubble {
+    transition: none;
+  }
+}
+
+/* PULSE MOTION - AMBIENT BACKGROUND */
+
+body {
+  isolation: isolate;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 85% 15%,
+      rgba(39,133,255,.13),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 20% 85%,
+      rgba(124,58,237,.08),
+      transparent 45%
+    );
+
+  animation: pulseAmbient 12s ease-in-out infinite alternate;
+}
+
+@keyframes pulseAmbient {
+  0% {
+    transform: scale(1);
+    opacity: .5;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1.15);
+    opacity: .7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+  }
+}
+
+.pulse-counting {
+  position: relative;
+  color: transparent !important;
+  counter-reset: pulseNumber var(--counter-value);
+}
+
+.pulse-counting::after {
+  content: counter(pulseNumber);
+  position: absolute;
+  inset: 0;
+  color: var(--text);
+  text-align: inherit;
+}
+
+/* PULSE MOTION - PREMIUM CARD GLOW */
+
+.stat-card,
+.quick-action {
+  transition:
+    transform .25s ease,
+    border-color .3s ease,
+    box-shadow .3s ease;
+}
+
+@media (hover: hover) {
+
+  .stat-card:hover {
+    transform: translateY(-4px);
+    border-color: #469bff88;
+    box-shadow:
+      0 0 25px #2785ff20,
+      0 12px 35px #00000030,
+      inset 0 0 20px #2785ff08;
+  }
+
+  .quick-action:hover {
+    border-color: #469bff88;
+    box-shadow:
+      0 0 20px #2785ff25,
+      inset 0 0 15px #2785ff08;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card,
+  .quick-action {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+/* PULSE MOTION - ACTION FEEDBACK */
+
+.toast {
+  border-radius: 14px;
+  box-shadow:
+    0 8px 35px #00000055,
+    0 0 25px #2785ff25;
+}
+
+.toast.show {
+  animation: pulseToastEnter .45s
+    cubic-bezier(.16,1,.3,1) both;
+}
+
+@keyframes pulseToastEnter {
+  0% {
+    opacity: 0;
+    transform: translate(-50%,25px) scale(.9);
+  }
+
+  70% {
+    opacity: 1;
+    transform: translate(-50%,-4px) scale(1.02);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%,0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast.show {
+    animation: none;
+  }
+}
+
+/* PULSE AI - VOICE DICTATION */
+
+#pulseAiMic {
+  flex-shrink: 0;
+  background: #142b4b;
+  border: 1px solid #294c76;
+  color: #60aaff;
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+#pulseAiMic.listening {
+  background: #48212c;
+  color: #ff6b78;
+  border-color: #ff6b78;
+  animation: pulseMic 1.2s infinite;
+}
+
+#pulseAiMic:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+@keyframes pulseMic {
+  0%, 100% {
+    box-shadow: 0 0 0 0 #ff6b7844;
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px #ff6b7800;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pulseAiMic.listening {
+    animation: none;
+  }
+}

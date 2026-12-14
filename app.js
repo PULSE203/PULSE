@@ -18,6 +18,7 @@ const defaultData = {
   subscriptionHistory: [],
   goals: [],
   notes: [],
+  aiConversations: [],
   timer: null
 };
 
@@ -48,7 +49,19 @@ async function loadCloudData(user) {
   currentUser = user;
 currentVersion = row?.version ?? null;
 syncBlocked = false;
-await syncEcoleDirecteEvents();
+setTimeout(async () => {
+  if (currentUser !== user || syncBlocked) return;
+
+  try {
+    await syncEcoleDirecteEvents();
+
+    if (currentUser === user && !syncBlocked) {
+      renderAll();
+    }
+  } catch (error) {
+    console.error(error);
+  }
+}, 500);
 
   if (data.timer) {
     timerInterval = setInterval(renderTimer, 1000);
@@ -328,6 +341,7 @@ function go(page) {
     finance: "Finances",
     goals: "Objectifs",
     notes: "Notes",
+    ai: "PULSE AI",
     stats: "Statistiques",
     settings: "Paramètres"
   })[page] || page;
@@ -833,9 +847,7 @@ function renderDashboardDay() {
     ? dateLabel(next.date) + " · " + (next.time || "")
     : "Rien de prévu pour le moment.";
 
-  if (window.lucide) {
-    lucide.createIcons();
-  }
+  
 
 }
 
@@ -906,9 +918,20 @@ function renderTimer() {
       data.timer.category || "Autre";
   }
 
-  $("#timerPause").innerHTML = paused
+  const pauseButton = $("#timerPause");
+const pauseState = paused ? "resume" : "pause";
+
+if (pauseButton.dataset.state !== pauseState) {
+  pauseButton.dataset.state = pauseState;
+
+  pauseButton.innerHTML = paused
     ? '<i data-lucide="play"></i> Reprendre'
     : '<i data-lucide="pause"></i> Pause';
+
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+}
 
   $("#timerStatus").textContent = !active
     ? "Prêt à travailler"
@@ -1587,7 +1610,7 @@ mobileMedia.addEventListener("change", () => {
 
 // PULSE - Détection des mises à jour
 
-const PULSE_VERSION = "1.6.0";
+const PULSE_VERSION = "1.7.0";
 
 let availableVersion = null;
 let ignoredVersion = null;
@@ -8116,4 +8139,1941 @@ focusSessionModal.addEventListener("close", () => {
   renderTimer();
   renderFocusStatistics();
 
+})();
+
+// =========================================
+// PULSE AI - MOTEUR LOCAL V1
+// =========================================
+
+(() => {
+  const messages = document.getElementById("pulseAiMessages");
+  const form = document.getElementById("pulseAiForm");
+  const input = document.getElementById("pulseAiInput");
+  const page = document.getElementById("page-ai");
+
+  if (!messages || !form || !input || !page) return;
+
+  let owner = null;
+
+  let activeChatId = null;
+let restoringChat = false;
+
+const historyButton = document.createElement("button");
+historyButton.type = "button";
+historyButton.className = "pulse-ai-history-btn";
+historyButton.textContent = "Historique";
+
+document.getElementById("pulseAiNewChat")
+  .before(historyButton);
+
+const historyDialog = document.createElement("dialog");
+historyDialog.className = "pulse-ai-history-dialog";
+historyDialog.style.cssText =
+  "width:min(480px,92vw);max-height:75vh;overflow:auto;padding:24px;color:inherit;background:#111c2e;border:1px solid #29384d;border-radius:20px;";
+
+page.appendChild(historyDialog);
+
+function recordChatMessage(role, text) {
+  if (restoringChat || !currentUser ||
+      owner !== currentUser || syncBlocked) return;
+
+  if (!Array.isArray(data.aiConversations)) {
+    data.aiConversations = [];
+  }
+
+  let chat = data.aiConversations.find(
+    c => c.id === activeChatId
+  );
+
+  if (!chat) {
+    if (role !== "user") return;
+
+    chat = {
+      id: id(),
+      title: text.slice(0, 60),
+      date: new Date().toISOString(),
+      messages: []
+    };
+
+    activeChatId = chat.id;
+    data.aiConversations.unshift(chat);
+  }
+
+  chat.messages.push({
+    role,
+    text: String(text).slice(0, 12000)
+  });
+
+  chat.messages = chat.messages.slice(-100);
+  chat.date = new Date().toISOString();
+
+  data.aiConversations.sort(
+    (a, b) => b.date.localeCompare(a.date)
+  );
+
+  data.aiConversations = data.aiConversations.slice(0, 30);
+
+  save(false);
+}
+
+function showChatHistory() {
+  if (!currentUser || owner !== currentUser ||
+      syncBlocked || aiActionRunning) return;
+
+  historyDialog.replaceChildren();
+
+  const heading = document.createElement("h2");
+  heading.textContent = "Historique des conversations";
+  historyDialog.appendChild(heading);
+
+  const chats = data.aiConversations || [];
+
+  if (!chats.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "Aucune conversation enregistrée.";
+    historyDialog.appendChild(empty);
+  }
+
+  chats.forEach(chat => {
+    const row = document.createElement("div");
+    row.style.cssText =
+      "display:flex;gap:8px;margin:12px 0;align-items:center;";
+
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "text-btn";
+    open.style.cssText =
+      "flex:1;text-align:left;padding:14px;white-space:normal;";
+    open.textContent = chat.title + " · " +
+      new Date(chat.date).toLocaleDateString("fr-FR");
+
+    open.onclick = () => {
+      if (!currentUser || owner !== currentUser ||
+          syncBlocked || aiActionRunning) return;
+
+      stopTyping();
+      messages.replaceChildren();
+      activeChatId = chat.id;
+      aiContext = { topic: null, question: "" };
+      restoringChat = true;
+
+      try {
+        chat.messages.forEach(m => {
+  addMessage(m.role, m.text);
+
+  if (m.role === "user") {
+    const q = normalize(m.text);
+
+    const topics = [
+      ["cours", /cours|matiere|ecoledirecte/],
+      ["planning", /agenda|planning|evenement|horaire|journee/],
+      ["taches", /tache|devoir|priorite/],
+      ["finances", /argent|finance|solde|budget|depense|revenu/],
+      ["productivite", /focus|productivite|session|travail/],
+      ["objectifs", /objectif|projet/],
+      ["notes", /note|memo/]
+    ];
+
+    const topic = topics.find(t => t[1].test(q));
+
+    if (topic) aiContext.topic = topic[0];
+
+    aiContext.question = m.text;
+  }
+});
+      } finally {
+        restoringChat = false;
+      }
+
+      historyDialog.close();
+    };
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete-btn";
+    remove.textContent = "×";
+    remove.title = "Supprimer la conversation";
+
+    remove.onclick = async () => {
+      const account = currentUser;
+
+      historyDialog.close();
+
+      const confirmed = await pulseConfirm({
+        title: "Supprimer la conversation ?",
+        message: chat.title,
+        confirmText: "Supprimer",
+        danger: true
+      });
+
+      if (!confirmed || !account ||
+          currentUser !== account ||
+          owner !== account || syncBlocked) return;
+
+      data.aiConversations =
+        data.aiConversations.filter(c => c.id !== chat.id);
+
+      if (activeChatId === chat.id) resetChat();
+
+      save(false);
+      showChatHistory();
+    };
+
+    row.append(open, remove);
+    historyDialog.appendChild(row);
+  });
+
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "text-btn";
+  close.textContent = "Fermer";
+  close.onclick = () => historyDialog.close();
+
+  historyDialog.appendChild(close);
+
+  if (!historyDialog.open) historyDialog.showModal();
+}
+
+historyButton.addEventListener("click", showChatHistory);
+
+  let typingTimer = null;
+  let aiContext = {
+  topic: null,
+  question: ""
+};
+
+const aiSendButton = form.querySelector("button");
+
+form.noValidate = true;
+
+const originalSendHTML = aiSendButton?.innerHTML || "";
+
+function stopTyping() {
+  page.classList.remove("ai-generating");
+  clearInterval(typingTimer);
+  typingTimer = null;
+
+  messages.querySelectorAll(".typing").forEach(bubble => {
+    bubble.classList.remove("typing");
+  });
+
+  if (aiSendButton) {
+    aiSendButton.innerHTML = originalSendHTML;
+    aiSendButton.classList.remove("ai-stop");
+    aiSendButton.title = "Envoyer";
+
+    if (window.lucide) lucide.createIcons();
+  }
+}
+
+  function normalize(text) {
+  return String(text)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’‘]/g, "'")
+    .replace(/\b(demian|demin|dmain|demain)\b/g, "demain")
+    .replace(/\b(aujourdhui|auj|ajd)\b/g, "aujourd'hui")
+    .replace(/\b(cour|coure|courrs)\b/g, "cours")
+    .replace(/\b(tach|tahce|tahces)\b/g, "tache")
+    .replace(/\b(plannig|planing)\b/g, "planning")
+    .replace(/\b(journe|journer)\b/g, "journee")
+    .replace(/\b(argen|argant)\b/g, "argent")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+  function addMessage(role, text) {
+    recordChatMessage(role, text);
+    const message = document.createElement("div");
+    message.className = "pulse-ai-message " + role;
+
+    const name = document.createElement("span");
+    name.className = "pulse-ai-message-name";
+    name.textContent = role === "user" ? "Toi" : "✦ PULSE AI";
+
+    const bubble = document.createElement("div");
+    bubble.className = "pulse-ai-bubble";
+    if (role === "assistant" && !restoringChat) {
+  stopTyping();
+
+  bubble.textContent = "";
+  bubble.classList.add("typing");
+  page.classList.add("ai-generating");
+
+  if (aiSendButton) {
+  aiSendButton.innerHTML = '<span class="ai-stop-square"></span>';
+  aiSendButton.classList.add("ai-stop");
+  aiSendButton.title = "Arrêter la génération";
+}
+
+  let position = 0;
+  const messageOwner = currentUser;
+
+  typingTimer = setInterval(() => {
+    if (
+      currentUser !== messageOwner ||
+      !bubble.isConnected ||
+      syncBlocked
+    ) {
+      stopTyping();
+      bubble.classList.remove("typing");
+      return;
+    }
+
+    position += Math.max(4, Math.ceil(text.length / 100));
+    bubble.textContent = text.slice(0, position);
+    messages.scrollTop = messages.scrollHeight;
+
+    if (position >= text.length) {
+      stopTyping();
+      bubble.classList.remove("typing");
+    }
+  }, 15);
+
+} else {
+  bubble.textContent = text;
+}
+
+    message.append(name, bubble);
+
+    if (role === "assistant") {
+  const actions = document.createElement("div");
+  actions.className = "pulse-ai-actions";
+
+  const copyButton = document.createElement("button");
+  copyButton.type = "button";
+  copyButton.className = "pulse-ai-copy";
+  copyButton.textContent = "⧉ Copier";
+  copyButton.title = "Copier la réponse";
+
+  copyButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(bubble.textContent);
+      copyButton.textContent = "✓ Copié";
+
+      setTimeout(() => {
+        copyButton.textContent = "⧉ Copier";
+      }, 2000);
+    } catch {
+      toast("Impossible de copier la réponse.");
+    }
+  });
+
+  actions.appendChild(copyButton);
+  message.appendChild(actions);
+}
+    messages.appendChild(message);
+
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function resetChat() {
+    if (aiActionRunning) return;
+activeChatId = null;
+if (historyDialog.open) historyDialog.close();
+    aiContext = {
+  topic: null,
+  question: ""
+};
+    stopTyping();
+    messages.replaceChildren();
+    input.value = "";
+    owner = currentUser || null;
+
+    if (!owner) return;
+
+    addMessage(
+      "assistant",
+      `Bonjour${data.name ? " " + data.name : ""} ! 👋\n\nJe suis PULSE AI, ton assistant personnel.\n\nJe peux analyser ton emploi du temps, tes tâches, tes finances et ta productivité.\n\nComment puis-je t'aider aujourd'hui ?`
+    );
+  }
+
+  // PULSE AI - Compréhension des dates
+
+function getAiDate(q, now = new Date()) {
+  const day = new Date(now);
+
+  const weekdays = [
+    "dimanche", "lundi", "mardi", "mercredi",
+    "jeudi", "vendredi", "samedi"
+  ];
+
+  const weekday = q.match(
+    /\b(dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\b/
+  );
+
+  if (/apres[- ]demain/.test(q)) {
+    day.setDate(day.getDate() + 2);
+  } else if (q.includes("demain")) {
+    day.setDate(day.getDate() + 1);
+  } else if (q.includes("hier")) {
+    day.setDate(day.getDate() - 1);
+  } else if (weekday) {
+    const target = weekdays.indexOf(weekday[1]);
+    let offset = (target - day.getDay() + 7) % 7;
+
+    if (offset === 0 && q.includes("prochain")) {
+      offset = 7;
+    }
+
+    day.setDate(day.getDate() + offset);
+  }
+
+  return day;
+}
+
+  function getAnswer(question) {
+    let q = normalize(question);
+
+const topics = [
+  {
+    name: "cours",
+    pattern: /cours|ecoledirecte|matiere/
+  },
+  {
+    name: "planning",
+    pattern: /planning|agenda|emploi du temps|evenement|horaire/
+  },
+  {
+    name: "taches",
+    pattern: /tache|priorite|devoir|a faire/
+  },
+  {
+    name: "finances",
+    pattern: /finance|argent|solde|depense|revenu|budget|euro/
+  },
+  {
+    name: "productivite",
+    pattern: /productivite|travail|focus|session|concentration|revision/
+  },
+  {
+    name: "objectifs",
+    pattern: /objectif|projet/
+  },
+  {
+    name: "notes",
+    pattern: /note|memo/
+  }
+];
+
+const detectedTopic = topics.find(topic =>
+  topic.pattern.test(q)
+);
+
+if (detectedTopic) {
+  aiContext.topic = detectedTopic.name;
+} else if (
+  aiContext.topic &&
+  /^(et\b|combien\b|demain\b|hier\b|aujourd'hui\b|apres-demain\b|apres demain\b)/.test(q)
+) {
+  q = aiContext.topic + " " + q;
+}
+
+aiContext.question = question;
+    const now = new Date();
+    const today = localISODate(now);
+
+    const tasks = data.tasks || [];
+    const pending = tasks.filter(t => !t.done);
+    const sessions = data.sessions || [];
+    const transactions = data.transactions || [];
+    const goals = data.goals || [];
+
+    const school = data.schoolSchedule || [];
+    const personal = data.events || [];
+
+    function formatTime(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+    }
+
+
+    // PULSE AI - Recherche intelligente dans les notes
+
+const noteSearch = q.match(
+  /^(?:retrouve|cherche|recherche|trouve|affiche|lis|ouvre)\s+(?:(?:ma|mes|la|les|une)\s+)?notes?\s+(?:sur\s+)?(.+)$/
+) || q.match(
+  /^(?:retrouve|cherche|recherche|trouve)\s+(.+?)\s+dans\s+(?:mes|les)\s+notes?$/
+);
+
+if (noteSearch) {
+  aiContext.topic = "notes";
+
+  const keyword = noteSearch[1]
+    .replace(/[?!.,]+$/g, "")
+    .trim();
+
+  const results = (data.notes || [])
+    .map(note => {
+      const title = normalize(note.title || "");
+      const content = normalize(note.content || "");
+
+      let score = 0;
+
+      if (title === keyword) score += 100;
+      if (title.includes(keyword)) score += 50;
+      if (content.includes(keyword)) score += 25;
+
+      return { note, score };
+    })
+    .filter(result => result.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (!results.length) {
+    return `🔍 Je n'ai trouvé aucune note concernant « ${keyword} ».`;
+  }
+
+  return `🔍 ${results.length} note(s) trouvée(s)\n\n` +
+    results.slice(0, 5).map(({ note }) =>
+      `📝 ${note.title}\n\n${note.content || "Aucun contenu."}`
+    ).join("\n\n━━━━━━━━━━━━━━\n\n");
+}
+
+    // PULSE AI - Analyse avancée du calendrier
+
+const validCourses = school.filter(e =>
+  String(e.title || "").trim() &&
+  String(e.status || "").toUpperCase() !== "CANCELLED" &&
+  !/repas|pause|recreation/.test(normalize(e.title))
+);
+
+// PULSE AI - Détection des créneaux libres
+
+if (/creneau|disponibilite|disponible|libre|temps libre/.test(q)) {
+  aiContext.topic = "planning";
+
+  const day = getAiDate(q, now);
+
+  const date = localISODate(day);
+
+  const toMinutes = time => {
+    const [h, m] = String(time || "").split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  const toTime = minutes =>
+    String(Math.floor(minutes / 60)).padStart(2, "0") +
+    ":" + String(minutes % 60).padStart(2, "0");
+
+  const durationMatch = q.match(/(\d+)\s*(heures?|h\b|minutes?|min\b)/);
+
+  const minimum = durationMatch
+    ? Number(durationMatch[1]) *
+      (/^h/.test(durationMatch[2]) ? 60 : 1)
+    : 30;
+
+  const occupied = [...school, ...personal]
+    .filter(e =>
+      e.date === date &&
+      String(e.status || "").toUpperCase() !== "CANCELLED"
+    )
+    .map(e => ({
+      start: toMinutes(e.time),
+      end: toMinutes(e.endTime)
+    }))
+    .filter(e =>
+      Number.isFinite(e.start) &&
+      Number.isFinite(e.end) &&
+      e.end > e.start
+    )
+    .sort((a, b) => a.start - b.start);
+
+  const dayEnd = 22 * 60;
+
+  let cursor = date === today
+    ? Math.max(8 * 60, now.getHours() * 60 + now.getMinutes() + 1)
+    : 8 * 60;
+
+  const free = [];
+
+  for (const event of occupied) {
+    if (event.end <= cursor) continue;
+    if (event.start >= dayEnd) break;
+
+    if (event.start > cursor) {
+      free.push({
+        start: cursor,
+        end: event.start
+      });
+    }
+
+    cursor = Math.max(cursor, event.end);
+  }
+
+  if (cursor < dayEnd) {
+    free.push({
+      start: cursor,
+      end: dayEnd
+    });
+  }
+
+  const available = free.filter(
+    slot => slot.end - slot.start >= minimum
+  );
+
+  if (!available.length) {
+    return `📅 Aucun créneau libre d'au moins ${minimum} minutes trouvé pour cette journée.`;
+  }
+
+  const total = available.reduce(
+    (sum, slot) => sum + slot.end - slot.start, 0
+  );
+
+  return `📅 TES CRÉNEAUX LIBRES\n` +
+    `${day.toLocaleDateString("fr-FR")}\n\n` +
+    available.map(slot =>
+      `🟢 ${toTime(slot.start)} — ${toTime(slot.end)} (${formatTime((slot.end - slot.start) * 60)})`
+    ).join("\n\n") +
+    `\n\n⏱ Temps disponible : ${formatTime(total * 60)}` +
+    `\n\n💡 Je te conseille le créneau de ${toTime(available[0].start)} à ${toTime(available[0].end)}.`;
+}
+
+if (/prochain cours|prochaine matiere/.test(q)) {
+  aiContext.topic = "cours";
+
+  const currentTime = now.toTimeString().slice(0, 5);
+
+  const next = validCourses
+    .filter(e =>
+      e.date > today ||
+      (e.date === today && e.time >= currentTime)
+    )
+    .sort((a, b) =>
+      (a.date + a.time).localeCompare(b.date + b.time)
+    )[0];
+
+  if (!next) {
+    return "Tu n'as aucun prochain cours enregistré.";
+  }
+
+  return `🎓 Ton prochain cours\n\n` +
+    `• Matière : ${next.title}\n` +
+    `• Date : ${dateLabel(next.date)}\n` +
+    `• Début : ${next.time}\n` +
+    `• Fin : ${next.endTime || "Non renseignée"}`;
+}
+
+if (
+  /termine|terminer|finis|finir|commence|commencer|premier cours|dernier cours/.test(q) &&
+  !/tache|devoir|objectif|projet|note|session|focus/.test(q)
+) {
+  aiContext.topic = "cours";
+
+  const day = getAiDate(q, now);
+
+  const courses = validCourses
+    .filter(e => e.date === localISODate(day))
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  const label = day.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  });
+
+  if (!courses.length) {
+    return `📅 Aucun cours enregistré pour le ${label}.`;
+  }
+
+  const first = courses[0];
+  const last = [...courses].sort((a, b) =>
+    String(b.endTime || b.time)
+      .localeCompare(String(a.endTime || a.time))
+  )[0];
+
+  return `📅 Tes horaires du ${label}\n\n` +
+    `• Tu commences à ${first.time}.\n` +
+    `• Tu termines à ${last.endTime || "une heure non renseignée"}.\n\n` +
+    `Premier cours : ${first.title}\n` +
+    `Dernier cours : ${last.title}\n\n` +
+    `Tu as ${courses.length} cours prévus.`;
+
+    }
+
+
+    // PULSE AI - Organisation intelligente
+
+if (
+  /organise|organiser|planifie|planifier|programme ma journee/.test(q) ||
+  (/conseil/.test(q) && /journee|planning|agenda|organisation/.test(q))
+) {
+  const day = getAiDate(q, now);
+
+  const date = localISODate(day);
+
+  const schedule = [...validCourses, ...personal]
+    .filter(e => e.date === date)
+    .sort((a, b) =>
+      String(a.time || "").localeCompare(String(b.time || ""))
+    );
+
+  const priorities = { Haute: 0, Normale: 1, Basse: 2 };
+
+  const importantTasks = [...pending]
+    .sort((a, b) =>
+      (priorities[a.priority] ?? 1) -
+      (priorities[b.priority] ?? 1)
+    )
+    .slice(0, 3);
+
+  let answer = `✨ Ton organisation personnalisée\n\n`;
+
+  answer += day.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  }) + "\n\n";
+
+  answer += "📅 TON PROGRAMME\n\n";
+
+  answer += schedule.length
+    ? schedule.map(e =>
+        `• ${e.time || "—"} – ${e.endTime || "—"} : ${e.title}`
+      ).join("\n")
+    : "Aucun événement prévu.";
+
+  answer += "\n\n🎯 TES PRIORITÉS\n\n";
+
+  answer += importantTasks.length
+    ? importantTasks.map((t, i) =>
+        `${i + 1}. ${t.title} (${t.priority || "Normale"})`
+      ).join("\n")
+    : "Aucune tâche en attente.";
+
+    const conflicts = [];
+
+for (let i = 0; i < schedule.length; i++) {
+  for (let j = i + 1; j < schedule.length; j++) {
+    const a = schedule[i];
+    const b = schedule[j];
+
+    if (!a.time || !a.endTime ||
+        !b.time || !b.endTime) continue;
+
+    if (a.time < b.endTime && b.time < a.endTime) {
+      conflicts.push(
+        `• ${a.title} (${a.time} – ${a.endTime})\n` +
+        `  Chevauche ${b.title} (${b.time} – ${b.endTime})`
+      );
+    }
+  }
+}
+
+if (conflicts.length) {
+  answer += "\n\n⚠️ CONFLITS HORAIRES\n\n";
+  answer += conflicts.join("\n\n");
+  answer += "\n\nJe te conseille de déplacer un de ces événements.";
+}
+
+  answer += "\n\n⚡ MES RECOMMANDATIONS\n\n";
+
+  if (schedule.length >= 5) {
+    answer += "• Ta journée est chargée. Évite de prévoir trop de travail supplémentaire.\n";
+  } else {
+    answer += "• Profite de tes disponibilités pour avancer sur tes objectifs.\n";
+  }
+
+  if (importantTasks.length) {
+    answer += `• Commence par « ${importantTasks[0].title} » lorsque tu es disponible.\n`;
+  }
+
+  answer += "• Prévois une session Focus de 25 minutes si tu as du temps.\n";
+  answer += "• Pense à prendre des pauses et à préserver ton sommeil.\n";
+
+  answer += "\nCe programme est une suggestion. Aucun événement n'a été ajouté automatiquement.";
+
+  return answer;
+
+  }
+    // EMPLOI DU TEMPS
+
+    if (/cours|planning|agenda|emploi du temps|evenement|horaire/.test(q)) {
+      const day = getAiDate(q, now);
+
+      const date = localISODate(day);
+
+      const events = (
+        q.includes("cours")
+  ? validCourses
+  : [...school, ...personal]
+      )
+        .filter(e => e.date === date)
+        .sort((a, b) =>
+          String(a.time || "").localeCompare(String(b.time || ""))
+        );
+
+      const label = day.toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+
+      if (!events.length) {
+        return `📅 ${label}\n\nAucun ${q.includes("cours") ? "cours" : "événement"} enregistré pour cette journée.\n\nVérifie que ton calendrier est bien synchronisé.`;
+      }
+
+      return `📅 Ton programme du ${label}\n\n` +
+        events.map(e =>
+          `• ${e.time || "—"}${e.endTime ? " – " + e.endTime : ""} : ${e.title}`
+        ).join("\n") +
+        `\n\nTotal : ${events.length} élément(s) prévu(s).`;
+    }
+
+    // TÂCHES
+
+    if (/tache|priorite|devoir|a faire/.test(q)) {
+      if (!pending.length) {
+        return "✅ Tu n'as aucune tâche en attente. Tu es à jour !";
+      }
+
+      const priorities = { Haute: 0, Normale: 1, Basse: 2 };
+
+      const sorted = [...pending].sort((a, b) =>
+        (priorities[a.priority] ?? 1) -
+        (priorities[b.priority] ?? 1)
+      );
+
+      return `📋 Tu as ${pending.length} tâche(s) à terminer.\n\n` +
+        sorted.map(t =>
+          `${t.priority === "Haute" ? "🔴" : "•"} ${t.title} — ${t.priority || "Normale"}`
+        ).join("\n") +
+        `\n\nJe te conseille de commencer par : ${sorted[0].title}.`;
+    }
+
+
+    // PULSE AI - Analyse financière avancée
+
+if (/depens|achat|finance|argent/.test(q)) {
+  const expenses = transactions.filter(t => t.type === "expense");
+
+  if (/plus grosse|plus cher|plus importante/.test(q)) {
+    const biggest = [...expenses].sort(
+      (a, b) => Number(b.amount) - Number(a.amount)
+    )[0];
+
+    return biggest
+      ? `💳 Ta plus grosse dépense enregistrée\n\n• ${biggest.title}\n• Montant : ${money(biggest.amount)}\n• Catégorie : ${biggest.category || "Autres"}`
+      : "Tu n'as enregistré aucune dépense.";
+  }
+
+  if (/categorie|depense le plus/.test(q)) {
+    const categories = new Map();
+
+    expenses.forEach(t => {
+      const category = t.category || "Autres";
+      categories.set(category,
+        (categories.get(category) || 0) +
+        Math.round(Number(t.amount) * 100)
+      );
+    });
+
+    const ranking = [...categories.entries()]
+      .sort((a, b) => b[1] - a[1]);
+
+    return ranking.length
+      ? "📊 Tes dépenses par catégorie\n\n" +
+        ranking.map(([name, amount]) =>
+          `• ${name} : ${money(amount / 100)}`
+        ).join("\n") +
+        `\n\nTu dépenses principalement dans la catégorie ${ranking[0][0]}.`
+      : "Aucune dépense enregistrée.";
+  }
+
+  if (/semaine|aujourd'hui|hier/.test(q)) {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+
+    if (q.includes("semaine")) {
+      start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+    } else if (q.includes("hier")) {
+      start.setDate(start.getDate() - 1);
+    }
+
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+
+    if (q.includes("hier") && !q.includes("semaine")) {
+      end.setDate(end.getDate() - 1);
+    }
+
+    const selected = expenses.filter(t => {
+      const date = new Date(t.date);
+      return date >= start && date <= end;
+    });
+
+    const total = selected.reduce(
+      (sum, t) => sum + Math.round(Number(t.amount) * 100), 0
+    ) / 100;
+
+    return `💰 Analyse de tes dépenses\n\n` +
+      `• Total : ${money(total)}\n` +
+      `• Nombre de dépenses : ${selected.length}\n\n` +
+      selected.map(t =>
+        `• ${t.title} : ${money(t.amount)}`
+      ).join("\n");
+  }
+}
+
+    // FINANCES
+
+    if (/finance|argent|solde|depense|revenu|budget|euro/.test(q)) {
+      const allTime = /total|depuis le debut/.test(q);
+
+      const selected = allTime
+        ? transactions
+        : transactions.filter(t => {
+            const d = new Date(t.date);
+            return d.getMonth() === now.getMonth() &&
+              d.getFullYear() === now.getFullYear();
+          });
+
+      const sum = type => selected
+        .filter(t => t.type === type)
+        .reduce((a, t) =>
+          a + Math.round((Number(t.amount) || 0) * 100), 0
+        ) / 100;
+
+      const income = sum("income");
+      const expense = sum("expense");
+      const balance = income - expense;
+
+      return `💳 Ton bilan financier ${allTime ? "global" : "du mois"}\n\n` +
+        `• Revenus : ${money(income)}\n` +
+        `• Dépenses : ${money(expense)}\n` +
+        `• Solde enregistré : ${money(balance)}\n\n` +
+        (balance < 0
+          ? "Tes dépenses dépassent tes revenus sur cette période."
+          : "Tes dépenses ne dépassent pas tes revenus sur cette période.") +
+        "\n\nCes chiffres proviennent uniquement de tes opérations enregistrées dans PULSE.";
+    }
+
+    // PRODUCTIVITÉ
+
+    if (/productivite|travail|focus|session|concentration|revision/.test(q)) {
+      const monday = mondayOf(now);
+      const weekStart = localISODate(monday);
+
+      const sessionDay = s => {
+        const d = new Date(s.date);
+        return Number.isNaN(d.getTime()) ? "" : localISODate(d);
+      };
+
+      const daily = sessions
+        .filter(s => sessionDay(s) === today)
+        .reduce((a, s) => a + (Number(s.seconds) || 0), 0);
+
+      const weekly = sessions
+        .filter(s => {
+          const day = sessionDay(s);
+          return day >= weekStart && day <= today;
+        })
+        .reduce((a, s) => a + (Number(s.seconds) || 0), 0);
+
+      const target = (Number(data.focusGoalMinutes) || 120) * 60;
+      const progress = Math.round(daily / target * 100);
+
+      return `📊 Ton bilan de productivité\n\n` +
+        `• Aujourd'hui : ${formatTime(daily)}\n` +
+        `• Cette semaine : ${formatTime(weekly)}\n` +
+        `• Sessions enregistrées : ${sessions.length}\n` +
+        `• Objectif quotidien : ${progress} %\n\n` +
+        (daily >= target
+          ? "Bravo ! Ton objectif quotidien est atteint."
+          : `Il te reste ${formatTime(target - daily)} pour atteindre ton objectif.`);
+    }
+
+    // OBJECTIFS
+
+    if (/objectif|projet/.test(q)) {
+      if (!goals.length) {
+        return "🎯 Tu n'as pas encore enregistré d'objectif personnel.";
+      }
+
+      return `🎯 Tes objectifs personnels\n\n` +
+        goals.map(g => `• ${g.title}`).join("\n");
+    }
+
+    // NOTES
+
+    if (/note|memo/.test(q)) {
+      const notes = data.notes || [];
+
+      return notes.length
+        ? `📝 Tes notes enregistrées :\n\n` +
+          notes.map(n => `• ${n.title}`).join("\n")
+        : "Tu n'as aucune note enregistrée.";
+    }
+
+    // BILAN GÉNÉRAL
+
+    if (/bilan|resume|journee|organisation/.test(q)) {
+      const courses = school.filter(e => e.date === today);
+      const events = personal.filter(e => e.date === today);
+
+      return `⚡ Ton bilan du jour\n\n` +
+        `• ${courses.length} cours prévus\n` +
+        `• ${events.length} événements personnels\n` +
+        `• ${pending.length} tâches en attente\n` +
+        `• ${goals.length} objectifs personnels\n\n` +
+        "Tu peux me demander plus de détails sur chaque rubrique.";
+    }
+
+    if (/bonjour|salut|coucou|hello|^yo$/.test(q)) {
+      return `Salut${data.name ? " " + data.name : ""} ! 👋 Comment puis-je t'aider ?`;
+    }
+
+    if (/merci/.test(q)) {
+      return "Avec plaisir ! Je suis là pour t'aider à mieux t'organiser. ✨";
+    }
+
+    return "Je ne sais pas encore répondre à cette demande.\n\nJe suis actuellement un assistant local basé sur des règles.\n\nTu peux me demander :\n\n• Quels sont mes cours demain ?\n• Quelles sont mes tâches ?\n• Quel est mon solde ?\n• Analyse ma productivité.\n• Quels sont mes objectifs ?\n• Fais-moi un bilan de ma journée.";
+  }
+
+  let aiActionRunning = false;
+
+async function sendMessage(text) {
+  const question = String(text).trim().slice(0, 500);
+
+  if (!question || !currentUser || syncBlocked) return;
+  if (typingTimer !== null || aiActionRunning) return;
+
+  if (owner !== currentUser) resetChat();
+
+  addMessage("user", question);
+  input.value = "";
+
+  const actionOwner = currentUser;
+
+  try {
+
+
+    // PULSE AI - Création de notes et objectifs
+
+const noteMatch = question.match(
+  /^(?:ajoute|cree|crée|enregistre)\s+(?:une\s+)?note\s+(.+?)\s*:\s*(.+)$/i
+);
+
+const goalMatch = question.match(
+  /^(?:ajoute|cree|crée|enregistre)\s+(?:un\s+)?objectif\s*:?\s+(.+)$/i
+);
+
+if (noteMatch || goalMatch) {
+  const isNote = Boolean(noteMatch);
+  const title = (isNote ? noteMatch[1] : goalMatch[1]).trim();
+  const content = isNote ? noteMatch[2].trim() : "";
+
+  if (!title || (isNote && !content)) {
+    addMessage("assistant", "Il manque une information.");
+    return;
+  }
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: isNote ? "Créer cette note ?" : "Créer cet objectif ?",
+    message: isNote ? `${title}\n\n${content}` : title,
+    confirmText: "Créer",
+    danger: false
+  });
+
+  if (currentUser !== actionOwner ||
+      owner !== actionOwner || syncBlocked) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Création annulée.");
+    return;
+  }
+
+  if (isNote) {
+    data.notes.push({
+      id: id(),
+      title,
+      content,
+      date: new Date().toISOString()
+    });
+
+    aiContext.topic = "notes";
+  } else {
+    data.goals.push({
+      id: id(),
+      title
+    });
+
+    aiContext.topic = "objectifs";
+  }
+
+  save();
+
+  addMessage("assistant",
+    isNote
+      ? `📝 Note enregistrée !\n\n• Titre : ${title}\n• Contenu : ${content}\n\nRetrouve-la dans tes notes.`
+      : `🎯 Nouvel objectif enregistré !\n\n• ${title}\n\nRetrouve-le dans tes objectifs.`
+  );
+
+  return;
+}
+
+
+    // PULSE AI - Création de transactions
+
+const financeMatch = question.match(
+  /^(?:ajoute|ajouter|enregistre|enregistrer|cree|crée)\s+(?:une?\s+)?(d[ée]pense|revenu)\s+de\s+(\d+(?:[,.]\d{1,2})?)\s*(?:€|euros?)?\s+pour\s+(.+)$/i
+);
+
+if (financeMatch) {
+  const type = normalize(financeMatch[1]) === "depense"
+    ? "expense" : "income";
+
+  const amount = Number(financeMatch[2].replace(",", "."));
+  const title = financeMatch[3].trim();
+
+  if (!Number.isFinite(amount) || amount <= 0 || !title) {
+    addMessage("assistant", "Vérifie le montant et le nom de la transaction.");
+    return;
+  }
+
+  let category = "Autres";
+
+const name = normalize(title);
+
+const rules = [
+  ["Abonnements", /netflix|spotify|discord|disney|deezer|abonnement|chatgpt/],
+  ["Alimentation", /mcdonald|burger|kfc|restaurant|pizza|carrefour|courses/],
+  ["Transport", /essence|uber|taxi|train|bus|sncf|parking/],
+  ["Shopping", /zara|nike|adidas|amazon|vetement|vinted/],
+  ["Loisirs", /fortnite|steam|cinema|playstation|xbox|concert/],
+  ["Santé", /pharmacie|medecin|dentiste/],
+  ["Salaire", /salaire|paie|remuneration/],
+  ["Cadeaux", /cadeau|anniversaire|noel/]
+];
+
+const detected = rules.find(rule => rule[1].test(name));
+
+const availableCategories = [
+  ...document.querySelectorAll("#financeCategory option")
+].map(option => option.value);
+
+if (detected) {
+  category = availableCategories.find(value =>
+    normalize(value) === normalize(detected[0])
+  ) || "Autres";
+}
+  const label = type === "expense" ? "Dépense" : "Revenu";
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "Enregistrer cette transaction ?",
+    message: `${label} : ${title} — ${money(amount)}\nCatégorie : ${category}`,
+    confirmText: "Enregistrer",
+    danger: false
+  });
+
+  if (currentUser !== actionOwner ||
+      owner !== actionOwner || syncBlocked) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Transaction annulée.");
+    return;
+  }
+
+  data.transactions.push({
+    id: id(),
+    title,
+    amount: Math.round(amount * 100) / 100,
+    type,
+    category,
+    date: new Date().toISOString()
+  });
+
+  aiContext.topic = "finances";
+
+  save();
+
+  addMessage("assistant",
+    `✅ ${label} enregistrée dans PULSE !\n\n` +
+    `• Nom : ${title}\n` +
+    `• Montant : ${money(amount)}\n` +
+    `• Catégorie : ${category}\n\n` +
+    "Tu peux retrouver cette transaction dans tes finances."
+  );
+
+  return;
+}
+
+    // PULSE AI - Déplacer un événement
+
+const moveMatch = question.match(
+  /^(?:deplace|déplace|reporte|décale|decale)\s+(?:l['’]événement\s+|le\s+)?(.+?)\s+(aujourd'hui|demain|après-demain|apres-demain)\s+[àa]\s+(\d{1,2})(?:\s*[h:]\s*(\d{0,2}))?$/i
+);
+
+if (moveMatch) {
+  const matches = data.events.filter(e =>
+    normalize(e.title).trim() === normalize(moveMatch[1]).trim() &&
+    e.source !== "ecoledirecte" &&
+    !String(e.id).startsWith("ecoledirecte-")
+  );
+
+  if (matches.length !== 1) {
+  const available = data.events.filter(e =>
+    e.source !== "ecoledirecte" &&
+    !String(e.id).startsWith("ecoledirecte-")
+  );
+
+  addMessage("assistant",
+    (matches.length > 1
+      ? "Plusieurs événements portent ce nom."
+      : "Je ne trouve pas cet événement.") +
+    "\n\nTes événements personnels :\n\n" +
+    (available.map(e =>
+      `• ${e.title} — ${dateLabel(e.date)} à ${e.time}`
+    ).join("\n") || "Aucun événement enregistré.")
+  );
+
+  return;
+}
+
+  const item = matches[0];
+  const day = new Date();
+  const dayText = normalize(moveMatch[2]);
+
+  if (dayText === "demain") day.setDate(day.getDate() + 1);
+  if (dayText === "apres-demain") day.setDate(day.getDate() + 2);
+
+  const h = Number(moveMatch[3]);
+  const m = Number(moveMatch[4] || 0);
+
+  if (h > 23 || m > 59) {
+    addMessage("assistant", "Cette heure est invalide.");
+    return;
+  }
+
+  day.setHours(h, m, 0, 0);
+
+  if (day.getTime() <= Date.now()) {
+    addMessage("assistant", "Choisis une heure à venir.");
+    return;
+  }
+
+  const toMinutes = t => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+
+  const duration = item.endTime && item.time
+    ? Math.max(1, toMinutes(item.endTime) - toMinutes(item.time))
+    : 60;
+
+  const start = h * 60 + m;
+  const end = start + duration;
+
+  if (end > 1439) {
+    addMessage("assistant", "L'événement dépasserait minuit.");
+    return;
+  }
+
+  const clock = n =>
+    String(Math.floor(n / 60)).padStart(2, "0") + ":" +
+    String(n % 60).padStart(2, "0");
+
+  const date = localISODate(day);
+  const time = clock(start);
+  const endTime = clock(end);
+  const itemId = item.id;
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "PULSE AI — Déplacer un événement",
+    message: `Déplacer « ${item.title} » au ${dateLabel(date)}, de ${time} à ${endTime} ?`,
+    confirmText: "Déplacer",
+    danger: false
+  });
+
+  if (currentUser !== actionOwner ||
+      owner !== actionOwner || syncBlocked) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Déplacement annulé.");
+    return;
+  }
+
+  const target = data.events.find(e => e.id === itemId);
+
+  if (!target) {
+    addMessage("assistant", "Cet événement n'existe plus.");
+    return;
+  }
+
+  Object.assign(target, { date, time, endTime });
+
+  if (editingEventId === itemId) resetEventForm();
+
+  save();
+
+  addMessage("assistant",
+    `✅ Événement déplacé !\n\n` +
+    `• ${target.title}\n` +
+    `• ${dateLabel(date)}\n` +
+    `• ${time} – ${endTime}`
+  );
+
+  return;
+}
+
+
+
+
+// PULSE AI - Modification intelligente
+
+const editMatch = question.match(
+  /^(?:modifie|renomme|change)\s+(?:(?:la|le|ma|mon)\s+|l['’])?(t[âa]che|[ée]v[ée]nement)\s+(.+?)\s+(?:en|par)\s+(.+)$/i
+);
+
+if (editMatch) {
+  const collection = normalize(editMatch[1]) === "tache"
+    ? "tasks" : "events";
+
+  const oldTitle = normalize(editMatch[2]).trim();
+  const newTitle = editMatch[3].trim();
+
+  const matches = data[collection].filter(item =>
+    normalize(item.title).trim() === oldTitle &&
+    item.source !== "ecoledirecte" &&
+    !String(item.id).startsWith("ecoledirecte-")
+  );
+
+  if (matches.length !== 1) {
+    addMessage("assistant", matches.length
+      ? "Plusieurs éléments portent ce nom. Modifie-les depuis leur rubrique."
+      : "Je n'ai pas trouvé cet élément. Vérifie son nom exact.");
+    return;
+  }
+
+  const item = matches[0];
+  const itemId = item.id;
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "PULSE AI — Modification",
+    message: `Renommer « ${item.title} » en « ${newTitle} » ?`,
+    confirmText: "Modifier",
+    danger: false
+  });
+
+  if (currentUser !== actionOwner ||
+      owner !== actionOwner || syncBlocked) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Modification annulée.");
+    return;
+  }
+
+  const target = data[collection].find(e => e.id === itemId);
+
+  if (!target || target.title !== item.title) {
+    addMessage("assistant", "Cet élément a changé ou n'existe plus.");
+    return;
+  }
+
+  target.title = newTitle;
+
+  if (collection === "events" && editingEventId === itemId) {
+    resetEventForm();
+  }
+
+  save();
+
+  addMessage("assistant",
+    `✅ Modification effectuée !\n\nNouveau nom : ${newTitle}`
+  );
+
+  return;
+}
+
+// PULSE AI - Terminer une tâche
+
+const completeMatch = question.match(
+  /^(?:termine|valide|marque comme termin[ée]e?)\s+(?:la\s+)?t[âa]che\s+(.+)$/i
+);
+
+if (completeMatch) {
+  const matches = data.tasks.filter(t =>
+    normalize(t.title).trim() === normalize(completeMatch[1]).trim()
+    && !t.done
+  );
+
+  if (matches.length !== 1) {
+    addMessage("assistant",
+      "Je ne trouve pas de tâche en attente unique avec ce nom.");
+    return;
+  }
+
+  const task = matches[0];
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "PULSE AI — Terminer une tâche",
+    message: `Marquer « ${task.title} » comme terminée ?`,
+    confirmText: "Terminer",
+    danger: false
+  });
+
+  if (currentUser !== actionOwner ||
+      owner !== actionOwner || syncBlocked) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Action annulée.");
+    return;
+  }
+
+  const target = data.tasks.find(t => t.id === task.id);
+
+  if (!target) {
+    addMessage("assistant", "Cette tâche n'existe plus.");
+    return;
+  }
+
+  target.done = true;
+  save();
+
+  addMessage("assistant",
+    `✅ Bravo ! La tâche « ${target.title} » est terminée.`
+  );
+
+  return;
+}
+
+
+// PULSE AI - Suppression intelligente
+
+const deleteMatch = question.match(
+  /^(?:supprime|supprimer|efface|effacer|enleve|enlève|retire)\s+(?:(?:la|le|une|un|mon|ma)\s+|l['’])?(t[âa]che|[ée]v[ée]nement|rendez-vous)\s*(.*)$/i
+);
+
+if (deleteMatch) {
+  const type = normalize(deleteMatch[1]);
+
+  const collection = type === "tache"
+    ? "tasks"
+    : "events";
+
+  let search = normalize(deleteMatch[2]).trim();
+
+  let targetDate = null;
+
+  if (collection === "events") {
+    const day = new Date();
+
+    if (/apres[- ]demain$/.test(search)) {
+      day.setDate(day.getDate() + 2);
+      targetDate = localISODate(day);
+    } else if (/demain$/.test(search)) {
+      day.setDate(day.getDate() + 1);
+      targetDate = localISODate(day);
+    } else if (/aujourd'hui$/.test(search)) {
+      targetDate = localISODate(day);
+    }
+
+    if (targetDate) {
+      search = search.replace(
+        /(?:\s+de\s+|\s+d'|\s+|^)(apres[- ]demain|demain|aujourd'hui)$/,
+        ""
+      ).trim();
+    }
+  }
+
+  search = search.replace(/^[:\s]+/, "");
+
+  if (!search && type === "rendez-vous") {
+    search = "rendez-vous";
+  }
+
+  if (!search) {
+    addMessage(
+      "assistant",
+      "Indique le nom exact de l'élément à supprimer."
+    );
+    return;
+  }
+
+  const available = (data[collection] || []).filter(item =>
+    (collection === "tasks" ||
+      (
+        item.source !== "ecoledirecte" &&
+        !String(item.id).startsWith("ecoledirecte-")
+      )
+    ) &&
+    (!targetDate || item.date === targetDate)
+  );
+
+  const exact = available.filter(item =>
+    normalize(item.title).trim() === search
+  );
+
+  const matches = exact.length
+    ? exact
+    : available.filter(item =>
+        normalize(item.title).includes(search)
+      );
+
+  if (!matches.length) {
+    addMessage(
+      "assistant",
+      "Je n'ai trouvé aucun élément correspondant à ta demande."
+    );
+    return;
+  }
+
+  if (matches.length > 1) {
+    addMessage(
+      "assistant",
+      "J'ai trouvé plusieurs éléments correspondants :\n\n" +
+      matches.map(item =>
+        `• ${item.title}${item.date ? " — " + dateLabel(item.date) : ""}${item.time ? " à " + item.time : ""}`
+      ).join("\n") +
+      "\n\nSupprime l'élément voulu depuis sa rubrique pour éviter toute erreur."
+    );
+    return;
+  }
+
+  const item = matches[0];
+  const itemId = item.id;
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "PULSE AI — Confirmation",
+    message: `Supprimer définitivement « ${item.title} »${item.date ? " du " + dateLabel(item.date) : ""}${item.time ? " à " + item.time : ""} ?`,
+    confirmText: "Supprimer",
+    danger: true
+  });
+
+  if (
+    currentUser !== actionOwner ||
+    owner !== actionOwner ||
+    syncBlocked
+  ) return;
+
+  if (!confirmed) {
+    addMessage(
+      "assistant",
+      "Suppression annulée. Aucune donnée modifiée."
+    );
+    return;
+  }
+
+  if (!data[collection].some(element => element.id === itemId)) {
+    addMessage("assistant", "Cet élément n'existe plus.");
+    return;
+  }
+
+  data[collection] = data[collection].filter(
+    element => element.id !== itemId
+  );
+
+  if (
+    collection === "events" &&
+    editingEventId === itemId
+  ) {
+    resetEventForm();
+  }
+
+  save();
+
+  addMessage(
+    "assistant",
+    `✅ Suppression effectuée !\n\n` +
+    `« ${item.title} » a été retiré de ton espace PULSE.`
+  );
+
+  return;
+}
+
+const eventMatch = question.match(
+  /^(?:ajoute|ajouter|crée|créer|cree|creer)\s+(?:un\s+|une\s+)?(?:événement\s+|evenement\s+)?(.+?)\s+(aujourd'hui|après-demain|apres-demain|demain)\s+[àa]\s+(\d{1,2})(?:\s*[h:]\s*(\d{0,2}))?$/i
+);
+
+if (eventMatch && !/^(?:ajoute|ajouter|cree|creer)\s+(?:un\s+|une\s+)?(?:tache|note|objectif|depense|revenu)\b/.test(normalize(question))) {
+  let title = eventMatch[1].trim();
+
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+
+  const day = new Date();
+  const dayText = normalize(eventMatch[2]);
+
+  if (dayText === "demain") {
+    day.setDate(day.getDate() + 1);
+  } else if (dayText === "apres-demain") {
+    day.setDate(day.getDate() + 2);
+  }
+
+  const hours = Number(eventMatch[3]);
+  const minutes = Number(eventMatch[4] || 0);
+
+  if (hours > 23 || minutes > 59) {
+    addMessage("assistant", "L'heure indiquée n'est pas valide.");
+    return;
+  }
+
+  day.setHours(hours, minutes, 0, 0);
+
+  if (day.getTime() <= Date.now()) {
+    addMessage("assistant", "Choisis une date et une heure à venir.");
+    return;
+  }
+
+  const date = localISODate(day);
+
+  const formatClock = total =>
+    String(Math.floor(total / 60)).padStart(2, "0") +
+    ":" +
+    String(total % 60).padStart(2, "0");
+
+  const startMinutes = hours * 60 + minutes;
+  const endMinutes = Math.min(startMinutes + 60, 1439);
+
+  if (endMinutes <= startMinutes) {
+    addMessage("assistant", "Choisis une heure de début plus tôt.");
+    return;
+  }
+
+  const time = formatClock(startMinutes);
+  const endTime = formatClock(endMinutes);
+
+  aiActionRunning = true;
+
+  const confirmed = await pulseConfirm({
+    title: "PULSE AI — Nouvel événement",
+    message: `${title} — ${dateLabel(date)}, de ${time} à ${endTime}. Confirmer la création ?`,
+    confirmText: "Créer l'événement",
+    danger: false
+  });
+
+  if (
+    currentUser !== actionOwner ||
+    owner !== actionOwner ||
+    syncBlocked
+  ) return;
+
+  if (!confirmed) {
+    addMessage("assistant", "Création annulée. Aucune donnée modifiée.");
+    return;
+  }
+
+  data.events.push({
+    id: id(),
+    title,
+    date,
+    time,
+    endTime,
+    color: "#469bff",
+    reminder: "none"
+  });
+
+  save();
+
+  aiContext.topic = "planning";
+
+  addMessage(
+    "assistant",
+    `✅ Événement ajouté !\n\n` +
+    `• Nom : ${title}\n` +
+    `• Date : ${dateLabel(date)}\n` +
+    `• Début : ${time}\n` +
+    `• Fin : ${endTime}\n\n` +
+    `Tu peux le retrouver dans ton emploi du temps.`
+  );
+
+  return;
+}
+
+    const taskMatch = question.match(
+      /^(?:ajoute|ajouter|crée|créer|cree|creer)\s+(?:une\s+)?t[âa]che\s*(?:pour\s+|:\s*)?(.+)$/i
+    );
+
+    if (taskMatch) {
+      let title = taskMatch[1].trim();
+      let priority = "Normale";
+
+      if (/priorit[ée]\s+haute|urgent[e]?$/i.test(title)) {
+        priority = "Haute";
+      } else if (/priorit[ée]\s+basse/i.test(title)) {
+        priority = "Basse";
+      }
+
+      title = title
+        .replace(/priorit[ée]\s+(haute|normale|basse)/gi, "")
+        .replace(/\s+urgent[e]?$/i, "")
+        .trim();
+
+      if (!title) {
+        addMessage("assistant", "Quel nom veux-tu donner à cette tâche ?");
+        return;
+      }
+
+      title = title.charAt(0).toUpperCase() + title.slice(1);
+
+      aiActionRunning = true;
+
+      const confirmed = await pulseConfirm({
+        title: "PULSE AI — Nouvelle tâche",
+        message: `Créer la tâche « ${title} » avec une priorité ${priority.toLowerCase()} ?`,
+        confirmText: "Créer la tâche",
+        danger: false
+      });
+
+      if (
+        currentUser !== actionOwner ||
+        owner !== actionOwner ||
+        syncBlocked
+      ) return;
+
+      if (!confirmed) {
+        addMessage("assistant", "Action annulée. Aucune donnée modifiée.");
+        return;
+      }
+
+      data.tasks.push({
+        id: id(),
+        title: title,
+        priority: priority,
+        done: false
+      });
+
+      save();
+
+      aiContext.topic = "taches";
+
+      addMessage(
+        "assistant",
+        `✅ Tâche ajoutée !\n\n` +
+        `• Nom : ${title}\n` +
+        `• Priorité : ${priority}\n` +
+        `• Statut : À faire\n\n` +
+        `Tu peux la retrouver dans la rubrique Tâches.`
+      );
+
+      return;
+    }
+
+    addMessage("assistant", getAnswer(question));
+
+  } catch (error) {
+    console.error("PULSE AI :", error);
+
+    if (currentUser === actionOwner && owner === actionOwner) {
+      addMessage(
+        "assistant",
+        "Impossible de terminer cette demande."
+      );
+    }
+
+  } finally {
+    aiActionRunning = false;
+  }
+}
+
+  document.getElementById("pulseAiNewChat")
+  ?.addEventListener("click", resetChat);
+  
+  form.addEventListener("submit", event => {
+  event.preventDefault();
+
+  if (typingTimer !== null) {
+    stopTyping();
+    return;
+  }
+
+  sendMessage(input.value);
+});
+
+  document.querySelectorAll("[data-ai-prompt]").forEach(button => {
+    button.addEventListener("click", () => {
+      sendMessage(button.dataset.aiPrompt);
+    });
+  });
+
+  const observer = new MutationObserver(() => {
+    if (page.classList.contains("active")) {
+      if (owner !== currentUser || !messages.children.length) {
+        resetChat();
+      }
+    }
+  });
+
+  observer.observe(page, {
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  const appShell = document.getElementById("appShell");
+
+  if (appShell) {
+    const authObserver = new MutationObserver(() => {
+      if (!currentUser || appShell.style.display === "none") {
+        messages.replaceChildren();
+        input.value = "";
+        owner = null;
+activeChatId = null;
+restoringChat = false;
+historyDialog.close();
+historyDialog.replaceChildren();
+stopTyping();
+
+aiContext = {
+  topic: null,
+  question: ""
+};
+      } else if (owner !== currentUser) {
+        resetChat();
+      }
+    });
+
+    authObserver.observe(appShell, {
+      attributes: true,
+      attributeFilter: ["style", "hidden", "class"]
+    });
+  }
+
+})();
+
+// PULSE MOTION - ANIMATED COUNTERS
+
+function animatePulseCounter(element) {
+  const target = Number(element.textContent.trim());
+
+  if (!Number.isFinite(target) || target <= 0) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const original = element.textContent;
+  const start = performance.now();
+
+  function frame(now) {
+    if (element.textContent !== original) return;
+
+    const progress = Math.min((now - start) / 650, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+
+    element.style.setProperty(
+      "--counter-value",
+      Math.round(target * eased)
+    );
+
+    if (progress < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      element.classList.remove("pulse-counting");
+    }
+  }
+
+  element.classList.add("pulse-counting");
+  element.style.setProperty("--counter-value", 0);
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener("click", () => {
+  requestAnimationFrame(() => {
+    document.querySelectorAll(
+      "#page-dashboard.active #dashGoals, " +
+      "#page-dashboard.active .day-stat strong"
+    ).forEach(element => {
+      if (!element.classList.contains("pulse-counting")) {
+        animatePulseCounter(element);
+      }
+    });
+  });
+});
+
+// PULSE AI - VOICE DICTATION
+
+(() => {
+  const mic = document.getElementById("pulseAiMic");
+  const input = document.getElementById("pulseAiInput");
+  const form = document.getElementById("pulseAiForm");
+
+  if (!mic || !input || !form) return;
+
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    mic.disabled = true;
+    mic.title = "Dictée vocale non compatible";
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = "fr-FR";
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  let listening = false;
+  let previousText = "";
+  let acceptResults = false;
+
+  function resetMic() {
+    listening = false;
+    acceptResults = false;
+    mic.classList.remove("listening");
+    mic.setAttribute("aria-pressed", "false");
+    mic.title = "Dictée vocale";
+  }
+
+  mic.addEventListener("click", () => {
+    if (listening) {
+      recognition.stop();
+      return;
+    }
+
+    previousText = input.value.trim();
+
+    try {
+      recognition.start();
+      listening = true;
+      acceptResults = true;
+      mic.classList.add("listening");
+      mic.setAttribute("aria-pressed", "true");
+      mic.title = "Arrêter la dictée";
+    } catch (error) {
+      resetMic();
+      console.error(error);
+    }
+  });
+
+  recognition.onresult = event => {
+    if (!acceptResults) return;
+
+    let transcript = "";
+
+    for (let i = 0; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+
+    input.value = (previousText + " " + transcript)
+      .trim()
+      .slice(0, 500);
+  };
+
+  recognition.onend = resetMic;
+
+  recognition.onerror = event => {
+    resetMic();
+
+    if (event.error !== "aborted") {
+      alert("Dictée vocale indisponible : " + event.error);
+    }
+  };
+
+  form.addEventListener("submit", () => {
+    if (listening) {
+      acceptResults = false;
+      recognition.abort();
+    }
+  }, true);
 })();

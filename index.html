@@ -17,6 +17,41 @@
 </head>
 <body>
 
+  <div id="pulseSplash" aria-hidden="true">
+  <div class="splash-aura"></div>
+
+  <div class="splash-visual">
+    <div class="splash-ring splash-ring-one"></div>
+    <div class="splash-ring splash-ring-two"></div>
+    <img src="icons/pulse-512.png" alt="">
+  </div>
+
+  <h1 class="splash-title">PULSE</h1>
+  <p class="splash-subtitle">PERSONAL SPACE</p>
+
+  <div class="splash-loader">
+    <span></span>
+  </div>
+</div>
+
+<script>
+  const pulseSplash = document.getElementById("pulseSplash");
+
+  function finishSplash() {
+    pulseSplash.remove();
+  }
+
+  pulseSplash.addEventListener("animationend", event => {
+    if (
+      event.target === pulseSplash &&
+      event.animationName === "splashDisappear"
+    ) {
+      finishSplash();
+    }
+  });
+
+  setTimeout(finishSplash, 2600);
+</script>
   <section id="authPage" class="auth-page">
     <div class="auth-card">
 
@@ -136,6 +171,11 @@
     <i data-lucide="notebook-pen"></i>
     Notes
   </button>
+
+  <button class="nav-item" data-page="ai">
+  <i data-lucide="sparkles"></i>
+  PULSE AI
+</button>
 
   <button class="nav-item" data-page="stats">
     <i data-lucide="chart-no-axes-column"></i>
@@ -2019,6 +2059,88 @@
         <article class="panel"><form id="goalForm" class="inline-form"><label class="grow">Mon objectif<input id="goalTitle" required placeholder="Ex. Économiser 500 €"></label><button class="primary-btn">＋ Créer</button></form></article>
         <article class="panel"><div class="panel-heading"><h2>Objectifs en cours</h2></div><div id="goalList" class="data-list empty-state">Aucun objectif pour le moment.</div></article>
       </section>
+
+      <section class="page" id="page-ai">
+
+  <div class="pulse-ai-container">
+
+    <div class="pulse-ai-header">
+      <div class="pulse-ai-logo pulse-orb" aria-hidden="true">
+  <div class="pulse-orb-halo"></div>
+  <div class="pulse-orb-ring ring-one"></div>
+  <div class="pulse-orb-ring ring-two"></div>
+  <div class="pulse-orb-core"></div>
+  <div class="pulse-orb-particle"></div>
+</div>
+
+      <div>
+        <h2>PULSE AI</h2>
+        <p>Ton assistant personnel intelligent</p>
+      </div>
+
+      <button type="button" id="pulseAiNewChat" class="pulse-ai-new-chat"
+        title="Nouvelle conversation"
+        aria-label="Nouvelle conversation">
+  <i data-lucide="square-pen"></i>
+  <span>Nouvelle conversation</span>
+</button>
+
+<span class="pulse-ai-beta">BÊTA</span>
+    </div>
+
+    <div id="pulseAiMessages" class="pulse-ai-messages">
+    </div>
+
+    <div class="pulse-ai-suggestions">
+      <button type="button" data-ai-prompt="Quels sont mes cours demain ?">
+        <i data-lucide="calendar"></i>
+        Mes cours demain
+      </button>
+
+      <button type="button" data-ai-prompt="Quelles sont mes tâches ?">
+        <i data-lucide="list-checks"></i>
+        Mes tâches
+      </button>
+
+      <button type="button" data-ai-prompt="Analyse mes finances">
+        <i data-lucide="wallet"></i>
+        Mes finances
+      </button>
+
+      <button type="button" data-ai-prompt="Analyse ma productivité">
+        <i data-lucide="chart-no-axes-combined"></i>
+        Ma productivité
+      </button>
+    </div>
+
+    <form id="pulseAiForm" class="pulse-ai-form">
+      <input
+        id="pulseAiInput"
+        placeholder="Demande quelque chose à PULSE..."
+        autocomplete="off"
+        maxlength="500"
+        required
+      >
+
+      <button type="submit" aria-label="Envoyer">
+        <i data-lucide="send"></i>
+      </button>
+
+      <button type="button" id="pulseAiMic"
+        aria-label="Dictée vocale"
+        aria-pressed="false"
+        title="Dictée vocale">
+  <i data-lucide="mic"></i>
+</button>
+    </form>
+
+    <p class="pulse-ai-disclaimer">
+      Assistant local · Gratuit · Données privées
+    </p>
+
+  </div>
+
+</section>
 
       <section class="page" id="page-notes">
         <div class="page-heading"><div><p class="eyebrow">MÉMOIRE PERSONNELLE</p><h1>Notes</h1><p class="muted">Garde tes idées et informations importantes.</p></div></div>
