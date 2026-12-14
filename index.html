@@ -19,7 +19,7 @@
 
   <div id="pulseSplash" aria-hidden="true">
   <div class="splash-aura"></div>
-
+Ton assistant personnel intelligent
   <div class="splash-visual">
     <div class="splash-ring splash-ring-one"></div>
     <div class="splash-ring splash-ring-two"></div>
@@ -2055,12 +2055,101 @@
 
 
       <section class="page" id="page-goals">
-        <div class="page-heading"><div><p class="eyebrow">PROGRESSION</p><h1>Mes objectifs</h1><p class="muted">Avance à ton rythme, étape par étape.</p></div></div>
-        <article class="panel"><form id="goalForm" class="inline-form"><label class="grow">Mon objectif<input id="goalTitle" required placeholder="Ex. Économiser 500 €"></label><button class="primary-btn">＋ Créer</button></form></article>
-        <article class="panel"><div class="panel-heading"><h2>Objectifs en cours</h2></div><div id="goalList" class="data-list empty-state">Aucun objectif pour le moment.</div></article>
-      </section>
 
-      <section class="page" id="page-ai">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">PROGRESSION</p>
+      <h1>Mes objectifs</h1>
+      <p class="muted">Construis ton avenir, étape par étape.</p>
+    </div>
+  </div>
+
+  <div class="goal-stats">
+    <article class="panel">
+      <p class="muted">En cours</p>
+      <strong id="goalsActive">0</strong>
+    </article>
+
+    <article class="panel">
+      <p class="muted">Terminés</p>
+      <strong id="goalsCompleted">0</strong>
+    </article>
+  </div>
+
+  <button type="button" class="primary-btn pulse-create-btn"
+        id="openGoalForm">
+  <i data-lucide="plus"></i>
+  Nouvel objectif
+</button>
+
+<dialog id="goalCreateDialog" class="pulse-form-dialog">
+
+  <div class="pulse-form-handle"></div>
+
+  <div class="pulse-form-header">
+    <div>
+      <h2>Nouvel objectif</h2>
+      <p class="muted">Donne vie à tes ambitions.</p>
+    </div>
+
+    <button type="button"
+            class="pulse-form-close"
+            id="closeGoalForm"
+            aria-label="Fermer">
+      <i data-lucide="x"></i>
+    </button>
+  </div>
+
+    <form id="goalForm" class="goal-form">
+
+      <label>Nom de l'objectif
+        <input id="goalTitle" required
+          placeholder="Ex. Obtenir mon BSR">
+      </label>
+
+      <label>Catégorie
+        <select id="goalCategory">
+          <option>Personnel</option>
+          <option>Finances</option>
+          <option>Études</option>
+          <option>Sport</option>
+          <option>Projet</option>
+          <option>Autre</option>
+        </select>
+      </label>
+
+      <label>Date limite
+        <input type="date" id="goalDeadline">
+      </label>
+
+      <label>Priorité
+        <select id="goalPriority">
+          <option>Normale</option>
+          <option>Haute</option>
+          <option>Basse</option>
+        </select>
+      </label>
+
+      <button class="primary-btn">
+        ＋ Créer un objectif
+      </button>
+
+    </form>
+</dialog>
+
+  <article class="panel">
+    <h2>Objectifs en cours</h2>
+    <div id="goalList" class="goal-list"></div>
+  </article>
+
+  <article class="panel">
+    <h2>Objectifs terminés</h2>
+    <div id="completedGoalList" class="goal-list"></div>
+  </article>
+
+</section>
+
+<section class="page" id="page-ai">
 
   <div class="pulse-ai-container">
 
